@@ -1,5 +1,5 @@
 /* Leitura da planilha de atividades, contas comuns e formato compacto da base */
-const VERSAO_BASE = 1;
+const VERSAO_BASE = 2;
 
 // campo -> cabeçalho da planilha. "ultima" = o cabeçalho aparece repetido e vale a última coluna.
 const COLS = {
@@ -8,10 +8,13 @@ const COLS = {
   seg:'Segmento de Cliente', rep:'Contador Defeito Repetido', r1:'Razão completamento 1', r2:'Razão completamento 2', r3:'Razão completamento 3',
   ctx:'Contexto da Pendência', mot:'Motivo da Pendência', dur:'Duração', desl:'Tempo de Deslocamento', venda:'Data de Venda',
   desig:'Designador', pon:'PON', prio:'Tipo de Prioridade', at:'AT', es:'ES', cto:'ID da CTO', endcto:'Endereço CTO', cabo:'Cabo',
-  rede:'Tipo Rede Fibra', cat:'Categorias de Capacidade', bkt:'Cidade para Estatística', slafim:'SLA Fim', dia:'Data Agendada para Execução'
+  rede:'Tipo Rede Fibra', cat:'Categorias de Capacidade', bkt:'Cidade para Estatística', slafim:'SLA Fim', login:'Login_Tecnico', dia:'Data Agendada para Execução'
 };
 const COL_ULTIMA = ['mot'];
 const COL_OBRIG = ['tec','st','tipo','dur','pon'];
+// bases de apoio (só o que o site usa: celular e placa não são guardados)
+const COLS_PONTOS = {ativ:'ATIVIDADE ETA', final:'ATIVIDADE FINAL', grupo:'GRUPO', pu:'PU'};
+const COLS_CADASTRO = {prod:'PRODUTO', coord:'COORDENADOR', sup:'SUPERVISOR', mat:'MATR_SAP', nome:'NOME', status:'STATUS', gte:'GERENTE_REGIONAL'};
 
 /* ---------- xlsx: lido em fluxo, sem abrir os ~190 MB de uma vez ---------- */
 async function abrirZip(file){
@@ -40,7 +43,7 @@ const ENT={amp:'&',lt:'<',gt:'>',quot:'"',apos:"'"};
 const semEnt = s => s.indexOf('&')<0 ? s : s.replace(/&(#x[0-9a-f]+|#\d+|\w+);/gi,(m,e)=>e[0]==='#'?String.fromCodePoint(/^#x/i.test(e)?parseInt(e.slice(2),16):+e.slice(1)):(ENT[e]??m));
 const textoT = x => { let t=''; for(const m of x.matchAll(/<t(?:\s[^>]*)?>([\s\S]*?)<\/t>/g)) t+=m[1]; return semEnt(t); };
 
-async function lerXlsx(file, andamento){
+async function lerXlsx(file, andamento, defs=COLS, obrig=COL_OBRIG){
   const arqs=await abrirZip(file);
   const plan=arqs.filter(a=>/(^|\/)sheet\d*\.xml$/i.test(a.nome)).sort((a,b)=>a.nome.localeCompare(b.nome,undefined,{numeric:true}))[0];
   if(!plan) throw new Error('Não encontrei a planilha dentro do arquivo');
@@ -54,13 +57,13 @@ async function lerXlsx(file, andamento){
     if(!alvo){
       const cab={}, ult={}; while((m=re.exec(x))){const h=valor(m[2],m[3]).trim(); if(!(h in cab))cab[h]=m[1]; ult[h]=m[1]}
       alvo=new Map(); const falta=[];
-      for(const k in COLS){const l=(COL_ULTIMA.includes(k)?ult:cab)[COLS[k]]; if(l) alvo.set(l,k); else if(COL_OBRIG.includes(k)) falta.push(COLS[k])}
+      for(const k in defs){const l=(COL_ULTIMA.includes(k)?ult:cab)[defs[k]]; if(l) alvo.set(l,k); else if(obrig.includes(k)) falta.push(defs[k])}
       if(falta.length) throw new Error('Arquivo não reconhecido. Faltam as colunas: '+falta.join(', '));
       return;
     }
-    const r={}; for(const k in COLS) r[k]='';
+    const r={}; for(const k in defs) r[k]='';
     while((m=re.exec(x))){const k=alvo.get(m[1]); if(k!==undefined) r[k]=valor(m[2],m[3]).replace(/\u00a0/g,' ').trim()}
-    if(r.st||r.tec) rows.push(r);
+    if(obrig.some(k=>r[k])) rows.push(r);
   };
   for(;;){
     const {done,value}=await rd.read(); if(value) buf+=value;
@@ -69,7 +72,9 @@ async function lerXlsx(file, andamento){
   }
   if(!rows.length) throw new Error('A planilha está sem linhas');
   // hora da extração: vem de dentro do próprio arquivo; se foi salvo de novo pelo Excel, usa a data do arquivo
-  const ref = plan.ut || new Date(file.lastModified);
+  let salvo=null; const core=arqs.find(a=>/docProps\/core\.xml$/i.test(a.nome));
+  if(core){ const r=await fluxo(file,core); let t=''; for(;;){const {done,value}=await r.read(); if(done)break; t+=value} const m=/<dcterms:modified[^>]*>([^<]+)</.exec(t); if(m&&!isNaN(new Date(m[1]))) salvo=new Date(m[1]); }
+  const ref = plan.ut || salvo || new Date(file.lastModified);
   return {rows, ref:ref.getTime()};
 }
 
@@ -112,6 +117,34 @@ const GERENCIAS = {
 };
 const semAcento = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().replace(/[-\s]+/g,' ').trim();
 
+/* ---------- bases de apoio: pontuação de PU e cadastro da equipe ---------- */
+const APOIO = {pontos:null, cad:null}; // {ref,arquivo,rows,...}
+const nomeN = s => semAcento(String(s||'').replace(/^\d+\s*-\s*/,''));
+const ativN = s => semAcento(String(s||'')).replace(/\s*\+\s*/g,'+');
+function usarApoio(tipo, d){ // d = {ref,arquivo,rows} ou null
+  if(!d){APOIO[tipo]=null;return}
+  if(tipo==='pontos'){ d.map=new Map(); for(const r of d.rows){const v=Math.round(parseFloat(String(r.pu).replace(',','.'))*1000)/1000; if(!isFinite(v)) continue; for(const k of [r.final,r.ativ]) if(k) d.map.set(ativN(k),v)} }
+  else { d.mat=new Map(); d.nome=new Map(); for(const r of d.rows){ for(const k of ['gte','coord','sup','status','prod']) r[k]=String(r[k]||'').trim().toUpperCase(); if(r.mat) d.mat.set(String(r.mat).trim().toUpperCase(),r); d.nome.set(nomeN(r.nome),r)} }
+  APOIO[tipo]=d;
+}
+const temPonto = t => !APOIO.pontos || APOIO.pontos.map.has(ativN(t));
+const pontos = t => APOIO.pontos ? (APOIO.pontos.map.get(ativN(t))??0) : 1; // sem a tabela, cada ordem vale 1
+const maisVotado = m => {let b='',n=0; for(const [k,q] of m) if(q>n){n=q;b=k} return b};
+// liga cada linha ao gerente, coordenador e supervisor do técnico (matrícula SAP ou nome)
+function vincular(rows){
+  const C=APOIO.cad, id=new Map(), at=new Map();
+  if(C) for(const r of rows) if(!r.fila&&!id.has(r.idt)){const c=(r.login&&C.mat.get(r.login.toUpperCase()))||C.nome.get(nomeN(r.tec)); if(c) id.set(r.idt,c)}
+  for(const r of rows){
+    const c=r.fila?null:id.get(r.idt), v=r.fila?'(na fila)':'(sem cadastro)';
+    r.cad=c||null; r.gte=c?c.gte:v; r.coord=c?c.coord:v; r.sup=c?c.sup:v;
+    r.pts = r.w!==undefined ? r.c*(r.tipo?pontos(r.tipo):1) : r.st==='Concluída'&&!r.interna ? pontos(r.tipo) : 0;
+    if(c&&!r.interna&&(r.ger==='ABC'||r.ger==='Mogi')){const k=r.cidade+'|'+r.at; let m=at.get(k); if(!m)at.set(k,m=new Map()); m.set(c.gte,(m.get(c.gte)||0)+1)}
+  }
+  // ordem na fila ou de técnico fora do cadastro: vale o gerente que atende aquela AT
+  if(C) for(const r of rows) if(!r.cad&&!r.interna){const m=at.get(r.cidade+'|'+r.at); if(m) r.gte=maisVotado(m)}
+  return rows;
+}
+
 /* Abertura de horário: situação de cada técnico, olhando todas as ordens de cliente dele no dia */
 const EM_CURSO = /^(iniciada|em rota|suspensa)$/i;
 function situacaoTec(os){
@@ -123,7 +156,7 @@ function situacaoTec(os){
   return 'Não iniciou';
 }
 /* PU Consolidada: cada dia guarda só o resumo por técnico, região e natureza (não as ordens) */
-const CAMPOS_DIA = ['idt','tec','es','cidade','at','nat','c','n','min'];
+const CAMPOS_DIA = ['idt','login','tec','es','cidade','at','nat','tipo','c','n','min'];
 function resumoPorDia(rows){ // linhas já derivadas -> Map('aaaa-mm-dd' -> linhas resumidas)
   const dias=new Map();
   for(const r of rows){
@@ -131,8 +164,8 @@ function resumoPorDia(rows){ // linhas já derivadas -> Map('aaaa-mm-dd' -> linh
     const d=dataHora(r.dia); if(!d) continue;
     const dia=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
     if(!dias.has(dia)) dias.set(dia,new Map());
-    const m=dias.get(dia), k=[r.idt,r.es,r.cidade,r.at,r.nat].join('|'); let x=m.get(k);
-    if(!x) m.set(k,x={idt:r.idt,tec:r.tec,es:r.es,cidade:r.cidade,at:r.at,nat:r.nat,c:0,n:0,min:0});
+    const m=dias.get(dia), k=[r.idt,r.es,r.cidade,r.at,r.tipo].join('|'); let x=m.get(k);
+    if(!x) m.set(k,x={idt:r.idt,login:r.login,tec:r.tec,es:r.es,cidade:r.cidade,at:r.at,nat:r.nat,tipo:r.tipo,c:0,n:0,min:0});
     if(r.st==='Concluída'){x.c++; x.min+=r.dmin||0} else x.n++;
   }
   return new Map([...dias].map(([d,m])=>[d,[...m.values()]]));
@@ -172,13 +205,7 @@ function derivar(rows, ref){
     const a=dataHora(r.venda); r.idade = a?Math.max(0,(ref-a.getTime())/864e5):NaN;
     r.repet = +r.rep>0;
   }
-  return rows;
+  return vincular(rows);
 }
 const media = v => v.length ? v.reduce((s,x)=>s+x,0)/v.length : NaN;
-function resumir(rows, ref){
-  const os=rows.filter(r=>!r.interna), c=os.filter(r=>r.st==='Concluída'), campo=os.filter(r=>r.st==='Concluída'||r.st==='Não Concluída');
-  const tec=new Set(campo.map(r=>r.idt)).size, ni=os.filter(r=>r.st==='Não Iniciada');
-  const td=[...tecnicosDoDia(rows).values()].filter(t=>t.rs.length);
-  return {comOrdem:td.length, semBaixa:td.filter(t=>t.sit!=='ok').length, total:os.length, concluidas:c.length, tecnicos:tec, pu:tec?c.length/tec:null, tme:c.length?media(c.map(r=>r.dmin).filter(isFinite)):null, ni:ni.length, venc:ni.filter(r=>r.vencida).length};
-}
 const hhmm = m => isFinite(m)&&m!==null ? `${Math.floor(Math.round(m)/60)}:${String(Math.round(m)%60).padStart(2,'0')}` : '–';

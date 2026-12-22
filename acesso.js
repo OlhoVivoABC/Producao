@@ -71,6 +71,20 @@ const Acesso = {
     if(ant.exists) for(let i=0;i<ant.data().partes;i++) await col(ant.data().id).doc(String(i)).delete().catch(()=>{});
   },
 
+  /* ---------- bases de apoio: painel/apoio_pontos e painel/apoio_cad ---------- */
+  observarApoio(tipo,cb,err){
+    if(MODO==='local') return idb('get',null,'apoio_'+tipo).then(x=>cb(x||null)).catch(()=>cb(null));
+    return db.collection('painel').doc('apoio_'+tipo).onSnapshot(d=>{if(!d.exists)return cb(null);const x=d.data();cb({...x,bytes:x.b.toUint8Array(),b:null})},err);
+  },
+  async gravarApoio(tipo,meta,bytes){
+    if(MODO==='local') return idb('put',{...meta,bytes},'apoio_'+tipo);
+    await db.collection('painel').doc('apoio_'+tipo).set({...meta,b:firebase.firestore.Blob.fromUint8Array(bytes)});
+  },
+  async gravarResumo(resumo){
+    if(MODO==='local'){const x=await idb('get'); if(x){x.meta.resumo=resumo; await idb('put',x)} return}
+    await db.collection('painel').doc('atual').update({resumo});
+  },
+
   /* ---------- PU Consolidada: um documento por dia em painel/pu_aaaa-mm-dd ---------- */
   observarDias(cb,err){
     if(MODO==='local'){ this._dias=()=>idb('dias').then(cb).catch(()=>cb([])); return this._dias(); }

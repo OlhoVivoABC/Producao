@@ -172,6 +172,17 @@ button{font-family:inherit;font-size:inherit;cursor:pointer}
 .bt-ok{border:0;background:var(--roxo);color:#fff;padding:5px 12px}.bt-ok:hover{background:var(--roxo-esc)}
 .bt-no{border:1px solid var(--borda);background:#fff;color:var(--txt);padding:4px 10px;margin-left:6px}.bt-no:hover{background:var(--fundo)}
 .tag.pend{background:#FDE6F2;color:#A3005A}.tag.lib{background:#E3F1E3;color:#0B5A0B}
+.modo{display:inline-flex;gap:2px}.modo button{border:1px solid var(--borda);background:#fff;color:var(--txt2);padding:3px 9px;font-size:12px}.modo button.on{background:var(--roxo);border-color:var(--roxo);color:#fff;font-weight:600}
+.lat{display:flex;flex-direction:column;gap:8px;min-width:0}.lat .kpis{grid-template-columns:repeat(2,minmax(0,1fr))!important;margin:0}.lat>.vis{flex:1}
+.pivo{width:100%;border-collapse:collapse;font-size:13.5px;text-align:center;font-variant-numeric:tabular-nums}
+.pivo th{background:#7A1F72;color:#fff;font-weight:400;padding:4px 10px;white-space:nowrap}.pivo thead tr:first-child th:first-child{font-weight:700;font-size:15px}
+.pivo td{padding:3px 10px;border-bottom:1px solid #EFC4EA;white-space:nowrap}
+.pivo .p1 td{background:#C94FBE;color:#fff;border-bottom-color:#C94FBE;font-weight:600}
+.pivo .p2 td{background:#F2CEEF;border-bottom:2px solid #A9359C}
+.pivo td[data-r]{cursor:pointer}.pivo td[data-r]:hover{outline:2px solid #7A1F72;outline-offset:-2px}.pivo td.sel{outline:2px solid #7A1F72;outline-offset:-2px;font-weight:700}
+.pivo tfoot td{font-weight:700;border-top:4px double #A9359C;border-bottom:0;font-size:14.5px}
+.pm{width:14px;height:14px;line-height:11px;font-size:12px;padding:0;margin-right:7px;border:1px solid #9A8A99;background:#fff;color:#5A1454;border-radius:2px;vertical-align:1px}
+.bs{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:8px}
 .col .b{flex:none}.col.fixa{cursor:default}.slicer .sel{height:18px;margin-left:-4px}
 button:focus-visible,input:focus-visible,select:focus-visible,.marca:focus-visible{outline:2px solid var(--mag);outline-offset:1px}
 @media (max-width:1100px){.pagina .kpis{grid-template-columns:repeat(3,1fr)}}
@@ -204,10 +215,10 @@ button:focus-visible,input:focus-visible,select:focus-visible,.marca:focus-visib
       <div class="chips" id="chips"></div>
 
       <section class="pagina" data-pag="pu">
-        <div class="kpis" id="puKpis"></div>
+        <div class="kpis" id="puKpis"></div><p class="nota alerta" id="puAviso" hidden style="margin:0 0 8px"></p>
         <div class="grade">
           <div class="vis c7">
-            <h3>Técnicos por quantidade de ordens concluídas <small>clique para filtrar os técnicos</small></h3>
+            <h3>Técnicos por PU do dia <small>clique para filtrar os técnicos</small></h3>
             <div class="colunas" id="puFaixa"></div><div class="eixo" id="puFaixaX"></div>
             <div class="legenda"><span><i style="background:var(--roxo)"></i>com conclusão</span><span><i style="background:var(--mag)"></i>foi a campo e não concluiu nenhuma</span></div>
           </div>
@@ -242,17 +253,11 @@ button:focus-visible,input:focus-visible,select:focus-visible,.marca:focus-visib
       </section>
 
       <section class="pagina" data-pag="nao-iniciadas">
-        <div class="kpis" id="niKpis"></div>
         <div class="grade">
-          <div class="vis c7">
-            <h3>Não iniciadas por janela <small>clique para filtrar</small></h3>
-            <div class="colunas" id="niJan"></div><div class="eixo" id="niJanX"></div>
-            <div class="legenda"><span><i style="background:var(--roxo)"></i>dentro da janela</span><span><i style="background:var(--mag)"></i>janela vencida na hora da base</span></div>
-          </div>
-          <div class="vis c5"><h3>Natureza e tipo de atividade <small>▸ abre o tipo · clique para filtrar</small></h3><div class="hb hs" id="niNat"></div></div>
-          <div class="vis c6"><h3>Buckets com mais não iniciadas <small>top 12 · clique para filtrar</small></h3><div class="hb" id="niBkt"></div></div>
-          <div class="vis c6"><h3>ES ▸ Cidade ▸ AT <small>clique no ▸ para abrir</small></h3><div class="rolagem" style="max-height:300px"><table class="tab" id="niMat"></table></div></div>
-          <div class="vis c12">
+          <div class="vis c8"><div class="rolagem" style="max-height:none"><table class="pivo" id="niPivo"></table></div><p class="nota" style="margin:8px 0 0">Clique em um número para ver as ordens dele na lista. AT é o cluster Alto Tietê (Mogi). Ordem ainda na fila entra no gerente que atende a AT dela.</p></div>
+          <div class="c4 lat"><div class="kpis" id="niKpis"></div>
+            <div class="vis"><h3>Buckets com mais não iniciadas <small>clique para filtrar</small></h3><div class="hb" id="niBkt"></div></div></div>
+          <div class="vis c12" id="niLista">
             <h3>Ordens não iniciadas <small id="niSub"></small></h3>
             <div class="ferr"><input type="search" id="niBusca" placeholder="Buscar PON, designador, técnico, bairro…" style="width:300px"><button class="btn" id="niExp">Exportar CSV</button></div>
             <div class="rolagem" style="max-height:560px"><table class="tab" id="niTab"></table></div>
@@ -261,7 +266,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,.marca:focus-visib
       </section>
 
       <section class="pagina" data-pag="abertura">
-        <div class="kpis" id="abKpis"></div>
+        <div class="kpis" id="abKpis"></div><p class="nota" id="abNota" style="margin:0 0 8px"></p>
         <div class="grade">
           <div class="vis c7">
             <h3>Hora da primeira baixa produtiva <small>técnicos que concluíram a primeira ordem em cada hora</small></h3>
@@ -298,6 +303,18 @@ button:focus-visible,input:focus-visible,select:focus-visible,.marca:focus-visib
       </section>
     </div>
 
+    <section class="pagina" data-pag="bases">
+      <div class="grade">
+        <div class="vis c5"><h3>Pontuação de PU <small id="bsPtInfo"></small></h3>
+          <div class="bs"><button class="bt-ok" id="bsPt">Carregar tabela de PU</button><input type="file" id="bsPtArq" accept=".xlsx,.xlsm" hidden><span class="nota">Colunas ATIVIDADE ETA e PU. Vale até você trocar.</span></div>
+          <div class="rolagem" style="max-height:calc(100vh - 230px)"><table class="tab" id="bsPtTab"></table></div></div>
+        <div class="vis c7"><h3>Cadastro da equipe <small id="bsCdInfo"></small></h3>
+          <div class="bs"><button class="bt-ok" id="bsCd">Carregar cadastro</button><input type="file" id="bsCdArq" accept=".xlsx,.xlsm" hidden><span class="nota">Planilha ABERTURA DE HORÁRIO. Carregue todo dia para a tela de abertura saber quem está de folga. Celular e placa não são guardados.</span></div>
+          <div class="bs"><span id="bsCdRes"></span><button class="lnk" id="bsFora" hidden>Exportar quem está fora</button></div>
+          <div class="rolagem" style="max-height:calc(100vh - 270px)"><table class="tab" id="bsCdTab"></table></div></div>
+      </div>
+    </section>
+
     <section class="pagina" data-pag="acessos">
       <div class="vis">
         <h3>Acessos <small id="acSub"></small></h3>
@@ -314,17 +331,18 @@ button:focus-visible,input:focus-visible,select:focus-visible,.marca:focus-visib
   <button data-pag="nao-iniciadas">Não iniciadas</button>
   <button data-pag="abertura">Abertura de horário</button>
   <button data-pag="pu-consolidada">PU Consolidada</button>
+  <button data-pag="bases" hidden>Bases</button>
   <button data-pag="acessos" hidden>Acessos<span class="nbad" id="acN" hidden></span></button>
 </nav>
 <div class="aviso" id="aviso" role="status"></div>
 <div class="tip" id="tip"></div>
 
-<script src="firebase-app-compat.js?v=4"></script>
-<script src="firebase-auth-compat.js?v=4"></script>
-<script src="firebase-firestore-compat.js?v=4"></script>
-<script src="config.js?v=4"></script>
-<script src="base.js?v=4"></script>
-<script src="acesso.js?v=4"></script>
-<script src="painel.js?v=4"></script>
+<script src="firebase-app-compat.js?v=5"></script>
+<script src="firebase-auth-compat.js?v=5"></script>
+<script src="firebase-firestore-compat.js?v=5"></script>
+<script src="config.js?v=5"></script>
+<script src="base.js?v=5"></script>
+<script src="acesso.js?v=5"></script>
+<script src="painel.js?v=5"></script>
 </body>
 </html>
