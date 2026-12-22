@@ -118,7 +118,8 @@ const GERENCIAS = {
 const semAcento = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().replace(/[-\s]+/g,' ').trim();
 
 /* ---------- bases de apoio: pontuação de PU e cadastro da equipe ---------- */
-const APOIO = {pontos:null, cad:null}; // {ref,arquivo,rows,...}
+// manual = o que o gestor preenche na aba Sem cadastro: pontos[atividade]={nome,pu}, tec[id]={nome,login,sup,coord,gte} ou {nome,login,fora:true}
+const APOIO = {pontos:null, cad:null, manual:{pontos:{},tec:{}}}; // {ref,arquivo,rows,...}
 const nomeN = s => semAcento(String(s||'').replace(/^\d+\s*-\s*/,''));
 const ativN = s => semAcento(String(s||'')).replace(/\s*\+\s*/g,'+');
 function usarApoio(tipo, d){ // d = {ref,arquivo,rows} ou null
@@ -127,15 +128,18 @@ function usarApoio(tipo, d){ // d = {ref,arquivo,rows} ou null
   else { d.mat=new Map(); d.nome=new Map(); for(const r of d.rows){ for(const k of ['gte','coord','sup','status','prod']) r[k]=String(r[k]||'').trim().toUpperCase(); if(r.mat) d.mat.set(String(r.mat).trim().toUpperCase(),r); d.nome.set(nomeN(r.nome),r)} }
   APOIO[tipo]=d;
 }
-const temPonto = t => !APOIO.pontos || APOIO.pontos.map.has(ativN(t));
-const pontos = t => APOIO.pontos ? (APOIO.pontos.map.get(ativN(t))??0) : 1; // sem a tabela, cada ordem vale 1
+const naTabela = t => !APOIO.pontos || APOIO.pontos.map.has(ativN(t));
+const temPonto = t => naTabela(t) || !!APOIO.manual.pontos[ativN(t)];
+const pontos = t => APOIO.pontos ? (APOIO.pontos.map.get(ativN(t))??APOIO.manual.pontos[ativN(t)]?.pu??0) : 1; // sem a tabela, cada ordem vale 1
 const maisVotado = m => {let b='',n=0; for(const [k,q] of m) if(q>n){n=q;b=k} return b};
 // liga cada linha ao gerente, coordenador e supervisor do técnico (matrícula SAP ou nome)
 function vincular(rows){
-  const C=APOIO.cad, id=new Map(), at=new Map();
+  const C=APOIO.cad, H=APOIO.manual.tec, id=new Map(), at=new Map(), sup=new Map(C?C.rows.map(c=>[c.sup,c]):[]), mao=new Map();
+  // preenchido à mão: coordenador e gerente vêm do supervisor no cadastro atual
+  for(const k in H) if(!H[k].fora){const s=sup.get(H[k].sup)||H[k]; mao.set(k,{nome:H[k].nome,sup:H[k].sup,coord:s.coord,gte:s.gte,status:'',prod:'',manual:true})}
   if(C) for(const r of rows) if(!r.fila&&!id.has(r.idt)){const c=(r.login&&C.mat.get(r.login.toUpperCase()))||C.nome.get(nomeN(r.tec)); if(c) id.set(r.idt,c)}
   for(const r of rows){
-    const c=r.fila?null:id.get(r.idt), v=r.fila?'(na fila)':'(sem cadastro)';
+    const c=r.fila?null:id.get(r.idt)||mao.get(r.idt); r.nc=!r.fila&&!id.has(r.idt)&&!!H[r.idt]?.fora; const v=r.fila?'(na fila)':'(sem cadastro)';
     r.cad=c||null; r.gte=c?c.gte:v; r.coord=c?c.coord:v; r.sup=c?c.sup:v;
     r.pts = r.w!==undefined ? r.c*(r.tipo?pontos(r.tipo):1) : r.st==='Concluída'&&!r.interna ? pontos(r.tipo) : 0;
     if(c&&!r.interna&&(r.ger==='ABC'||r.ger==='Mogi')){const k=r.cidade+'|'+r.at; let m=at.get(k); if(!m)at.set(k,m=new Map()); m.set(c.gte,(m.get(c.gte)||0)+1)}

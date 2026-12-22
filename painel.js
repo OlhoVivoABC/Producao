@@ -48,11 +48,11 @@ const conc=r=>r.st==='Concluída', nconc=r=>r.st==='Não Concluída';
 
 /* ================= Filtros ================= */
 const daTela={
-  pu:r=>!r.interna&&(conc(r)||nconc(r)),
-  tme:r=>(internas||!r.interna)&&(conc(r)||(tmStatus==='cn'&&nconc(r)))&&isFinite(r.dmin),
+  pu:r=>!r.interna&&!r.nc&&(conc(r)||nconc(r)),
+  tme:r=>!r.nc&&(internas||!r.interna)&&(conc(r)||(tmStatus==='cn'&&nconc(r)))&&isFinite(r.dmin),
   'nao-iniciadas':r=>(internas||!r.interna)&&r.st==='Não Iniciada',
-  abertura:r=>!r.fila&&(semOrdem||!r.interna),
-  'pu-consolidada':r=>noPeriodo(r.dia) };
+  abertura:r=>!r.fila&&!r.nc&&(semOrdem||!r.interna),
+  'pu-consolidada':r=>!r.nc&&noPeriodo(r.dia) };
 const naGer=r=>!GER.v||((GER.v==='nossos'?r.ger==='ABC'||r.ger==='Mogi':r.ger===GER.v)&&(GER.v!=='ABC'||!GER.reg||r.reg===GER.reg));
 function passa(r,ign){ if(!naGer(r)) return false; for(const k in SL) if(k!==ign&&!(SL_FORA[PAG]||[]).includes(k)&&F[k].size&&!F[k].has(r[k])) return false; return true }
 const filtrados=ign=>(PAG==='pu-consolidada'?HIST:PAG==='abertura'?BASE.concat(EXTRA):BASE).filter(r=>daTela[PAG](r)&&passa(r,ign));
@@ -199,7 +199,7 @@ function telaPU(){
     ['Técnicos em campo',fmt(T.length),'com ordem concluída ou não concluída'],
     ['Não concluídas',fmt(N.length),pct(N.length,R.length)+' das visitas',true],
     ['Técnicos sem conclusão',fmt(zero),pct(zero,T.length)+' dos técnicos em campo',true]]);
-  const sp=[...new Set(C.filter(r=>!temPonto(r.tipo)).map(r=>r.tipo))]; $('#puAviso').hidden=!sp.length; $('#puAviso').textContent='Atividades concluídas sem pontuação na tabela de PU (valem 0): '+sp.join(', ');
+  const sp=[...new Set(C.filter(r=>!temPonto(r.tipo)).map(r=>r.tipo))]; $('#puAviso').hidden=!sp.length; $('#puAviso').textContent='Atividades concluídas sem pontuação na tabela de PU (valem 0): '+sp.join(', ')+(GESTOR?'. Preencha na aba Sem cadastro.':'');
   const f=FAIXAS_PU.map(()=>0); T.forEach(t=>f[faixaQtd(t)]++);
   colunas('#puFaixa',f.map((n,i)=>[String(i),FAIXAS_PU[i][0],n,fmt(n),`${fmt(n)} técnicos (${pct(n,T.length)})`,i===0]),p.qtd);
   aninhado('#puMot',N,'ctx','mot',p.ctx,p.mot,'ordens');
@@ -299,7 +299,7 @@ function linhaAb(t){
     jan1:min(ab.map(r=>r.janela)),ini1:min(q.filter(r=>nconc(r)||EM_CURSO.test(r.st)).map(r=>r.ini)),mot:nc?nc.mot||nc.ctx:''};
 }
 // entra na conta: quem baixou, quem tem ordem e está ativo (ou fora do cadastro) e quem está ativo sem ordem
-const esperado=t=>t.sit==='ok'||(escalaVale&&t.cad?t.cad.status==='ATIVO'&&(t.rs.length>0||!/CABISTA/.test(t.cad.prod)):t.rs.length>0);
+const esperado=t=>t.sit==='ok'||(escalaVale&&t.cad&&!t.cad.manual?t.cad.status==='ATIVO'&&(t.rs.length>0||!/CABISTA/.test(t.cad.prod)):t.rs.length>0);
 const diaEscala=()=>new Date(APOIO.cad.ref).toLocaleDateString('pt-BR');
 let escalaVale=false;
 function montarEquipe(){ // TEC e EXTRA a partir da base e do cadastro
@@ -418,7 +418,7 @@ function abrirDias(){
       const novo=[]; for(const d of ds){const k=d.dia+'|'+d.ref+'|'+d.bytes.length; if(!lidos.has(k)) lidos.set(k,derivarDia(await descompactar(d.bytes,CAMPOS_DIA),d.dia)); novo.push([d,lidos.get(k)])}
       novo.sort((a,b)=>a[0].dia.localeCompare(b[0].dia)); DIAS=novo.map(x=>x[0]); HIST=vincular(novo.flatMap(x=>x[1]));
       P['pu-consolidada'].dia.forEach(d=>{if(!DIAS.some(x=>x.dia===d))P['pu-consolidada'].dia.delete(d)});
-      $('#coVzTxt').textContent=GESTOR?'Adicione a planilha de atividades de cada dia. Pode escolher várias de uma vez.':'O gestor ainda não adicionou nenhum dia.'; opcoesPeriodo(); if(PAG==='pu-consolidada') render();
+      $('#coVzTxt').textContent=GESTOR?'Adicione a planilha de atividades de cada dia. Pode escolher várias de uma vez.':'O gestor ainda não adicionou nenhum dia.'; opcoesPeriodo(); if(PAG==='pu-consolidada') render(); if(GESTOR) telaSem();
     }catch(e){aviso(erroPt(e))}
   },e=>{$('#coVzTxt').textContent=erroPt(e)});
 }
@@ -465,10 +465,10 @@ function render(manterPop){
 }
 let GESTOR=false;
 function abrirPag(p){
-  if(!(p in TELAS)&&!(p==='acessos'&&GESTOR&&MODO==='nuvem')&&!(p==='bases'&&GESTOR)) p='pu'; PAG=p;
+  if(!(p in TELAS)&&!(p==='acessos'&&GESTOR&&MODO==='nuvem')&&!((p==='bases'||p==='sem-cadastro')&&GESTOR)) p='pu'; PAG=p;
   document.querySelectorAll('#abas button,.pagina').forEach(x=>x.classList.toggle('ativa',x.dataset.pag===p));
   if(p==='pu-consolidada') abrirDias();
-  const tem=BASE.length||semBase(); const adm=p==='acessos'||p==='bases'; $('#painel').hidden=adm||!tem; $('#telaVazia').hidden=adm||!!tem; if(p==='bases') telaBases(); render();
+  const tem=BASE.length||semBase(); const adm=['acessos','bases','sem-cadastro'].includes(p); $('#painel').hidden=adm||!tem; $('#telaVazia').hidden=adm||!!tem; if(p==='bases') telaBases(); if(p==='sem-cadastro'){abrirDias(); telaSem()} render();
 }
 $('#abas').querySelectorAll('button').forEach(b=>b.onclick=()=>{history.replaceState(null,'','#'+b.dataset.pag);abrirPag(b.dataset.pag)});
 addEventListener('hashchange',()=>abrirPag(location.hash.slice(1)));
@@ -477,14 +477,14 @@ function vazio(t,x,drop){$('#vzTit').textContent=t;$('#vzTxt').textContent=x||''
 function mostrar(rows,meta){
   BASE=derivar(rows,meta.ref); montarEquipe(); META=meta; const d=new Date(meta.ref),p=n=>String(n).padStart(2,'0');
   $('#infoCarga').textContent=`base de ${p(d.getDate())}/${p(d.getMonth()+1)}/${d.getFullYear()} ${p(d.getHours())}:${p(d.getMinutes())} · ${fmt(BASE.length)} atividades`;
-  montarSlicers(); abrirPag(PAG);
+  montarSlicers(); abrirPag(PAG); if(GESTOR) telaSem();
   if(GESTOR&&(meta.v||1)<2) aviso('Carregue a base do dia mais uma vez: a versão nova guarda a matrícula do técnico, que liga ao supervisor');
 }
 let enviando=false;
 // números da capa: sempre ABC e Mogi, com as mesmas contas das telas
 function fazerResumo(){
-  const nos=r=>r.ger==='ABC'||r.ger==='Mogi', os=BASE.filter(r=>!r.interna&&nos(r)), c=os.filter(conc), tec=nTec(os.filter(r=>conc(r)||nconc(r))), ni=os.filter(r=>r.st==='Não Iniciada');
-  const T=[...new Set(BASE.concat(EXTRA).filter(r=>!r.fila&&!r.interna&&nos(r)).map(r=>r.idt))].map(i=>TEC.get(i)).filter(esperado);
+  const nos=r=>r.ger==='ABC'||r.ger==='Mogi', os=BASE.filter(r=>!r.interna&&nos(r)), c=os.filter(r=>conc(r)&&!r.nc), tec=nTec(os.filter(r=>!r.nc&&(conc(r)||nconc(r)))), ni=os.filter(r=>r.st==='Não Iniciada');
+  const T=[...new Set(BASE.concat(EXTRA).filter(r=>!r.fila&&!r.nc&&!r.interna&&nos(r)).map(r=>r.idt))].map(i=>TEC.get(i)).filter(esperado);
   return {escopo:'ABC e Mogi',total:os.length,concluidas:c.length,pontos:APOIO.pontos?Math.round(soma(c,'pts')*10)/10:null,tecnicos:tec,pu:tec?soma(c,'pts')/tec:null,tme:c.length?media(c.map(r=>r.dmin).filter(isFinite)):null,ni:ni.length,venc:ni.filter(r=>r.vencida).length,comOrdem:T.length,semBaixa:T.filter(t=>t.sit!=='ok').length};
 }
 /* ---------- bases de apoio (gestor) ---------- */
@@ -503,7 +503,64 @@ async function carregarApoio(tipo,file){
 async function chegouApoio(tipo,d,resumo){ usarApoio(tipo,d?{...d,bytes:null,rows:await descompactar(d.bytes,Object.keys(DEF_APOIO[tipo][0]))}:null); reaplicar(resumo) }
 function reaplicar(resumo){
   if(BASE.length){vincular(BASE); montarEquipe(); if(resumo&&GESTOR){const r=fazerResumo(); META.resumo=r; Acesso.gravarResumo(r).catch(()=>{})}}
-  if(HIST.length) vincular(HIST); render(); if(GESTOR) telaBases();
+  if(HIST.length) vincular(HIST); render(); if(GESTOR){telaBases(); telaSem()}
+}
+/* ---------- Sem cadastro: o gestor completa à mão o que não veio nas planilhas ---------- */
+let semMarcados=new Set(), manualJson='';
+function chegouManual(j){ if((j||'')===manualJson) return; manualJson=j||''; const m=j?JSON.parse(j):{}; APOIO.manual={pontos:m.pontos||{},tec:m.tec||{}}; reaplicar(false) }
+let filaManual=Promise.resolve();
+function salvarManual(){
+  manualJson=JSON.stringify(APOIO.manual); const j=manualJson;
+  if(BASE.length){vincular(BASE); montarEquipe()} if(HIST.length) vincular(HIST); render(); contarSem();
+  filaManual=filaManual.then(async()=>{ if(j!==manualJson) return; // só grava o último de uma sequência rápida
+    try{await Acesso.gravarManual(j); if(BASE.length){META.resumo=fazerResumo(); await Acesso.gravarResumo(META.resumo)} aviso('Salvo. Indicadores atualizados')}catch(e){aviso('Não foi salvo: '+erroPt(e))}});
+}
+const nossosT=r=>!r.interna&&!r.fila&&(r.ger==='ABC'||r.ger==='Mogi');
+function listaSemAtiv(){ // ordens de cliente cujo tipo não está na tabela de PU
+  if(!APOIO.pontos) return []; const m=new Map(), pega=(t,q,c)=>{if(!t||naTabela(t))return;const k=ativN(t);let x=m.get(k);if(!x)m.set(k,x={k,nome:t,q:0,c:0});x.q+=q;x.c+=c};
+  for(const r of BASE) if(!r.interna) pega(r.tipo,1,conc(r)?1:0);
+  const hoje=META&&new Date(META.ref).toDateString(); for(const r of HIST) if(dData(r.dia).toDateString()!==hoje) pega(r.tipo,r.c+r.n,r.c);
+  for(const k in APOIO.manual.pontos) if(!m.has(k)&&!naTabela(APOIO.manual.pontos[k].nome)) m.set(k,{k,nome:APOIO.manual.pontos[k].nome,q:0,c:0});
+  return [...m.values()].sort((a,b)=>b.c-a.c||b.q-a.q);
+}
+function listaSemTec(){ // técnicos com ordem em ABC e Mogi que não estão no cadastro
+  if(!APOIO.cad) return []; const m=new Map(), H=APOIO.manual.tec;
+  for(const r of BASE.concat(HIST)){ if(!(nossosT(r)||(H[r.idt]&&!r.interna&&!r.fila))||(r.cad&&!r.cad.manual)) continue;
+    let x=m.get(r.idt); if(!x) m.set(r.idt,x={id:r.idt,nome:r.tec,login:'',cid:new Map(),gt:new Map(),q:0,c:0}); const w=r.w??1;
+    x.q+=w; x.c+=r.w!==undefined?r.c:conc(r)?1:0; if(r.login)x.login=r.login; x.cid.set(r.cidade,(x.cid.get(r.cidade)||0)+w); if(!r.cad&&r.gte[0]!=='(')x.gt.set(r.gte,(x.gt.get(r.gte)||0)+w) }
+  return [...m.values()].map(x=>({...x,cidade:maisVotado(x.cid),sug:maisVotado(x.gt)})).sort((a,b)=>b.q-a.q);
+}
+const pendTec=t=>!APOIO.manual.tec[t.id], pendAt=a=>!APOIO.manual.pontos[a.k];
+function contarSem(){
+  const A=listaSemAtiv(), T=listaSemTec(), pa=A.filter(pendAt).length, pt=T.filter(pendTec).length, n=pa+pt;
+  $('#smN').hidden=!n; $('#smN').textContent=n;
+  $('#smAtSub').textContent=APOIO.pontos?`${fmt(pa)} pendentes de ${fmt(A.length)}`:''; $('#smTcSub').textContent=APOIO.cad?`${fmt(pt)} pendentes de ${fmt(T.length)}`:'';
+  return [A,T];
+}
+function equipeTxt(id){const h=APOIO.manual.tec[id]; if(!h) return ['','']; if(h.fora) return ['não conta','não conta']; const c=APOIO.cad.rows.find(x=>x.sup===h.sup)||h; return [c.coord,c.gte]}
+function definirTec(t,v){
+  const H=APOIO.manual.tec; if(!v) delete H[t.id]; else if(v==='#fora') H[t.id]={nome:t.nome,login:t.login,fora:true};
+  else {const c=APOIO.cad.rows.find(x=>x.sup===v); H[t.id]={nome:t.nome,login:t.login,sup:v,coord:c?c.coord:'',gte:c?c.gte:''}}
+}
+function telaSem(){
+  const [A,T]=contarSem();
+  $('#smAtTab').innerHTML=`<thead><tr><th>Atividade</th><th class="num">Ordens</th><th class="num">Concluídas</th><th class="num">PU</th></tr></thead><tbody>${!APOIO.pontos?'<tr><td colspan="4" class="nota">Carregue antes a tabela de PU, na aba Bases</td></tr>':A.map((a,i)=>`<tr><td>${esc(a.nome)}</td><td class="num">${fmt(a.q)}</td><td class="num ${a.c&&pendAt(a)?'alerta':''}">${fmt(a.c)}</td><td class="num"><input class="cp" inputmode="decimal" data-i="${i}" aria-label="PU de ${esc(a.nome)}" placeholder="0,0" value="${pendAt(a)?'':String(APOIO.manual.pontos[a.k].pu).replace('.',',')}"></td></tr>`).join('')||'<tr><td colspan="4" class="nota">Todas as atividades têm pontuação</td></tr>'}</tbody>`;
+  $('#smAtTab').querySelectorAll('input').forEach(x=>x.onchange=()=>{const a=A[x.dataset.i], s=x.value.trim().replace(',','.'), n=Number(s);
+    if(s===''){delete APOIO.manual.pontos[a.k];return salvarManual()}
+    if(!isFinite(n)||n<0||n>20){aviso('Digite um número entre 0 e 20, por exemplo 1,1');x.classList.add('erro');return}
+    x.classList.remove('erro'); x.value=String(n).replace('.',','); APOIO.manual.pontos[a.k]={nome:a.nome,pu:n}; salvarManual()});
+  const q=$('#smBusca').value.trim().toLowerCase(), so=$('#smPend').checked, L=T.filter(t=>(!so||pendTec(t))&&(!q||(t.nome+' '+t.id+' '+t.login+' '+t.cidade).toLowerCase().includes(q)));
+  const G=APOIO.cad?[...grupos([...new Map(APOIO.cad.rows.map(c=>[c.sup,c])).values()].sort((a,b)=>a.sup.localeCompare(b.sup)),'gte')]:[];
+  const op=(v,sug,vazio)=>`<option value="">${vazio}</option>${G.slice().sort((a,b)=>(b[0]===sug)-(a[0]===sug)||a[0].localeCompare(b[0])).map(([g,l])=>`<optgroup label="${esc(g)}">${l.map(c=>`<option ${c.sup===v?'selected':''}>${esc(c.sup)}</option>`).join('')}</optgroup>`).join('')}${v&&v!=='#fora'&&!G.some(g=>g[1].some(c=>c.sup===v))?`<option selected>${esc(v)}</option>`:''}<option value="#fora" ${v==='#fora'?'selected':''}>Não é técnico: não contar</option>`;
+  const val=t=>{const h=APOIO.manual.tec[t.id];return !h?'':h.fora?'#fora':h.sup};
+  $('#smLote').innerHTML=op('','','Escolha o supervisor…');
+  $('#smTcTab').innerHTML=`<thead><tr><th><input type="checkbox" id="smTodos" aria-label="Marcar todos"></th><th>Técnico</th><th>ID</th><th>Login</th><th>Cidade</th><th class="num">Ordens</th><th class="num">Concluídas</th><th>Supervisor</th><th>Coordenador</th><th>Gerente</th></tr></thead><tbody>${!APOIO.cad?'<tr><td colspan="10" class="nota">Carregue antes o cadastro da equipe, na aba Bases</td></tr>':L.map(t=>{const e=equipeTxt(t.id);return `<tr data-id="${esc(t.id)}"><td><input type="checkbox" class="mk" ${semMarcados.has(t.id)?'checked':''} aria-label="Marcar ${esc(t.nome)}"></td><td>${esc(t.nome)}</td><td>${esc(t.id)}</td><td>${esc(t.login||'–')}</td><td>${esc(t.cidade)}</td><td class="num">${fmt(t.q)}</td><td class="num">${fmt(t.c)}</td><td><select class="cs" aria-label="Supervisor de ${esc(t.nome)}">${op(val(t),t.sug,'Escolha…')}</select></td><td class="k1">${esc(e[0])}</td><td class="k2">${e[1]?esc(e[1]):t.sug?`<span class="nota">pela AT: ${esc(t.sug)}</span>`:''}</td></tr>`}).join('')||'<tr><td colspan="10" class="nota">Ninguém pendente com estes filtros</td></tr>'}</tbody>`;
+  const por=new Map(L.map(t=>[t.id,t])), marc=()=>{const n=semMarcados.size;$('#smAplicar').disabled=!n;$('#smAplicar').textContent=n?`Aplicar a ${n} ${n>1?'marcados':'marcado'}`:'Aplicar aos marcados'}; marc();
+  $('#smTcTab').querySelectorAll('tbody tr[data-id]').forEach(tr=>{const t=por.get(tr.dataset.id);
+    tr.querySelector('.mk').onchange=e=>{e.target.checked?semMarcados.add(t.id):semMarcados.delete(t.id);marc()};
+    tr.querySelector('.cs').onchange=e=>{definirTec(t,e.target.value); const k=equipeTxt(t.id); tr.querySelector('.k1').textContent=k[0]; tr.querySelector('.k2').textContent=k[1]; salvarManual()}});
+  $('#smTodos').onchange=e=>{L.forEach(t=>e.target.checked?semMarcados.add(t.id):semMarcados.delete(t.id));$('#smTcTab').querySelectorAll('.mk').forEach(x=>x.checked=e.target.checked);marc()};
+  $('#smAplicar').onclick=()=>{const v=$('#smLote').value; if(!v) return aviso('Escolha o supervisor antes de aplicar'); T.filter(t=>semMarcados.has(t.id)).forEach(t=>definirTec(t,v)); semMarcados.clear(); salvarManual(); telaSem()};
 }
 function telaBases(){
   const q=d=>d?`${esc(d.arquivo)} · ${new Date(d.ref).toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'})}`:'Nenhum arquivo carregado', A=APOIO.pontos, C=APOIO.cad;
@@ -515,8 +572,8 @@ function telaBases(){
     for(const [c,rc] of [...grupos(rg,'coord')].sort((a,b)=>a[0].localeCompare(b[0]))){h+=`<tr class="n2"><td>${esc(c)}</td><td class="num">${rc.length}</td><td class="num">${at(rc)}</td></tr>`;
       for(const [s,rs] of [...grupos(rc,'sup')].sort((a,b)=>a[0].localeCompare(b[0]))) h+=`<tr class="n3"><td>${esc(s)}</td><td class="num">${rs.length}</td><td class="num">${at(rs)}</td></tr>`}}
   $('#bsCdTab').innerHTML=`<thead><tr><th>Gerente / Coordenador / Supervisor</th><th class="num">Equipe</th><th class="num">Ativos no dia</th></tr></thead><tbody>${h}</tbody>`;
-  const T=[...TEC.values()].filter(t=>t.rs.some(r=>r.ger==='ABC'||r.ger==='Mogi')), s=T.filter(t=>!t.cad);
-  $('#bsCdRes').textContent=T.length?`Na base do dia, ${fmt(T.length-s.length)} de ${fmt(T.length)} técnicos com ordem em ABC e Mogi estão no cadastro.`:'';
+  const T=[...TEC.values()].filter(t=>t.rs.some(r=>r.ger==='ABC'||r.ger==='Mogi')), s=T.filter(t=>!t.cad||t.cad.manual);
+  $('#bsCdRes').textContent=T.length?`Na base do dia, ${fmt(T.length-s.length)} de ${fmt(T.length)} técnicos com ordem em ABC e Mogi estão no cadastro. Os outros ${fmt(s.length)} você completa na aba Sem cadastro.`:'';
   $('#bsFora').hidden=!s.length; $('#bsFora').onclick=()=>csv([['nome','Técnico'],['id','ID técnico'],['login','Login'],['cidade','Cidade'],['q','Ordens']],s.map(t=>({nome:t.nome,id:t.id,login:(t.rs.find(r=>r.login)||{}).login||'',cidade:contar(t.rs,'cidade')[0][0],q:t.rs.length})),'tecnicos_fora_do_cadastro.csv');
 }
 async function carregarArquivo(file){
@@ -550,7 +607,7 @@ $('#arquivo').onchange=e=>{if(e.target.files[0])carregarArquivo(e.target.files[0
 document.addEventListener('dragover',e=>{e.preventDefault();$('#drop').classList.add('sobre')});
 document.addEventListener('dragleave',e=>{if(!e.relatedTarget)$('#drop').classList.remove('sobre')});
 document.addEventListener('drop',e=>{e.preventDefault();$('#drop').classList.remove('sobre');const f=[...e.dataTransfer.files];if(PAG==='pu-consolidada')adicionarDias(f);else if(f[0])carregarArquivo(f[0])});
-$('#puBusca').oninput=telaPU; $('#tmBusca').oninput=$('#tmMin').oninput=telaTME; $('#niBusca').oninput=telaNI; $('#abBusca').oninput=telaAbertura; $('#coBusca').oninput=$('#coMin').oninput=telaConsolidada;
+$('#puBusca').oninput=telaPU; $('#tmBusca').oninput=$('#tmMin').oninput=telaTME; $('#niBusca').oninput=telaNI; $('#abBusca').oninput=telaAbertura; $('#smBusca').oninput=$('#smPend').onchange=telaSem; $('#coBusca').oninput=$('#coMin').oninput=telaConsolidada;
 $('#puExp').onclick=()=>csv(COLS_PU,puLista,'pu_tecnicos.csv');
 $('#tmExp').onclick=()=>csv(COLS_TM,tmLista,'tme_tecnicos.csv');
 $('#tmExpOs').onclick=()=>csv(COLS_OS,tmOs,'tme_ordens.csv');
@@ -574,6 +631,7 @@ Acesso.observar(s=>{
   if(GESTOR&&MODO==='nuvem'){document.querySelector('#abas [data-pag=acessos]').hidden=false;Acesso.usuarios(l=>{USUARIOS=l;telaAcessos()},e=>aviso(erroPt(e)));telaAcessos()}
   montarSlicers(); abrirPag(location.hash.slice(1)||'pu');
   for(const t of ['pontos','cad']) Acesso.observarApoio(t,d=>chegouApoio(t,d).catch(e=>aviso(erroPt(e))),e=>aviso(erroPt(e)));
-  if(GESTOR) document.querySelector('#abas [data-pag=bases]').hidden=false;
+  Acesso.observarManual(j=>{try{chegouManual(j)}catch(e){aviso(erroPt(e))}},e=>aviso(erroPt(e)));
+  if(GESTOR) for(const b of ['bases','sem-cadastro']) document.querySelector(`#abas [data-pag=${b}]`).hidden=false;
   Acesso.observarBase(baseMudou,e=>vazio('Não foi possível abrir a base',erroPt(e),false));
 });

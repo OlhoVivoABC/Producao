@@ -183,6 +183,9 @@ button{font-family:inherit;font-size:inherit;cursor:pointer}
 .pivo tfoot td{font-weight:700;border-top:3px solid var(--mag);border-bottom:0;font-size:14.5px}
 .pivo .ruim{color:var(--mag);font-weight:700}.pivo .p1 .ruim{color:#fff}
 .pm{width:14px;height:14px;line-height:11px;font-size:12px;padding:0;margin-right:7px;border:1px solid #B98BDB;background:#fff;color:var(--roxo);border-radius:2px;vertical-align:1px}
+.cp{width:64px;text-align:right;border:1px solid #8A8886;padding:4px 6px;font:inherit}.cp.erro{border-color:var(--mag);outline:1px solid var(--mag)}
+.cs{width:250px;max-width:100%;border:1px solid #8A8886;background:#fff;padding:4px;font:inherit}
+.btn:disabled{opacity:.5;cursor:default}
 .bs{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:8px}
 .col .b{flex:none}.col.fixa{cursor:default}.slicer .sel{height:18px;margin-left:-4px}
 button:focus-visible,input:focus-visible,select:focus-visible,.marca:focus-visible{outline:2px solid var(--mag);outline-offset:1px}
@@ -317,6 +320,18 @@ button:focus-visible,input:focus-visible,select:focus-visible,.marca:focus-visib
       </div>
     </section>
 
+    <section class="pagina" data-pag="sem-cadastro">
+      <div class="grade">
+        <div class="vis c12"><h3>Técnicos sem cadastro <small id="smTcSub"></small></h3>
+          <p class="nota" style="margin:0 0 8px">Têm ordem em ABC e Mogi e não estão na planilha ABERTURA DE HORÁRIO. Escolha o supervisor: coordenador e gerente vêm junto. Salva sozinho e continua valendo quando você trocar as bases. Se o técnico entrar na planilha, vale a planilha.</p>
+          <div class="ferr"><input type="search" id="smBusca" placeholder="Buscar nome, login ou cidade…" style="width:260px"><label><input type="checkbox" id="smPend" style="vertical-align:-2px"> Só pendentes</label><select id="smLote" class="cs" aria-label="Supervisor para os marcados"></select><button class="btn" id="smAplicar" disabled>Aplicar aos marcados</button></div>
+          <div class="rolagem" style="max-height:calc(100vh - 330px);min-height:260px"><table class="tab" id="smTcTab"></table></div></div>
+        <div class="vis c12"><h3>Atividades sem pontuação de PU <small id="smAtSub"></small></h3>
+          <p class="nota" style="margin:0 0 8px">Tipos de ordem de cliente que não estão na tabela de PU. Enquanto não preencher, valem 0.</p>
+          <div class="rolagem" style="max-height:420px"><table class="tab" id="smAtTab" style="width:auto;min-width:min(100%,640px)"></table></div></div>
+      </div>
+    </section>
+
     <section class="pagina" data-pag="acessos">
       <div class="vis">
         <h3>Acessos <small id="acSub"></small></h3>
@@ -334,17 +349,18 @@ button:focus-visible,input:focus-visible,select:focus-visible,.marca:focus-visib
   <button data-pag="abertura">Abertura de horário</button>
   <button data-pag="pu-consolidada">PU Consolidada</button>
   <button data-pag="bases" hidden>Bases</button>
+  <button data-pag="sem-cadastro" hidden>Sem cadastro<span class="nbad" id="smN" hidden></span></button>
   <button data-pag="acessos" hidden>Acessos<span class="nbad" id="acN" hidden></span></button>
 </nav>
 <div class="aviso" id="aviso" role="status"></div>
 <div class="tip" id="tip"></div>
 
-<script src="firebase-app-compat.js?v=6"></script>
-<script src="firebase-auth-compat.js?v=6"></script>
-<script src="firebase-firestore-compat.js?v=6"></script>
-<script src="config.js?v=6"></script>
-<script src="base.js?v=6"></script>
-<script src="acesso.js?v=6"></script>
-<script src="painel.js?v=6"></script>
+<script src="firebase-app-compat.js?v=7"></script>
+<script src="firebase-auth-compat.js?v=7"></script>
+<script src="firebase-firestore-compat.js?v=7"></script>
+<script src="config.js?v=7"></script>
+<script src="base.js?v=7"></script>
+<script src="acesso.js?v=7"></script>
+<script src="painel.js?v=7"></script>
 </body>
 </html>
