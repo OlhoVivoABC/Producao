@@ -3,6 +3,7 @@
          (em campo = com pelo menos uma ordem concluída ou não concluída)
    TME = média da coluna Duração das ordens concluídas
    Não iniciadas = Status "Não Iniciada"
+   Abertura de horário = técnicos com ordem de cliente no dia e nenhuma concluída até a hora da base
    Ordem de cliente = linha com PON. Refeição, reunião, obra etc. são atividades internas. */
 const LIMITE_TME = 120; // minutos: acima disso aparece em magenta
 const FAIXAS_TME = [['< 30min',0,30],['30–60min',30,60],['1h–1h30',60,90],['1h30–2h',90,120],['2h–3h',120,180],['3h–4h',180,240],['> 4h',240,1e9]];
@@ -14,12 +15,14 @@ const SL = {nat:'Natureza',es:'ES',cidade:'Cidade',at:'AT',tipo:'Tipo de ativida
 const PF = { // filtros que vêm do clique nos visuais, um conjunto por tela
   pu:{qtd:'Concluídas por técnico',ctx:'Não concluída por',mot:'Motivo'},
   tme:{faixa:'Tempo de execução',hora:'Hora de início'},
-  'nao-iniciadas':{janela:'Janela',bkt:'Bucket'} };
+  'nao-iniciadas':{janela:'Janela',bkt:'Bucket'},
+  abertura:{sit:'Situação',bktT:'Bucket'} };
 const F={}; for(const k in SL)F[k]=new Set();
 const P={}; for(const p in PF){P[p]={};for(const k in PF[p])P[p][k]=new Set()}
-let internas=false, tmStatus='c';
+let internas=false, tmStatus='c', semOrdem=false, TEC=new Map();
+const GER={v:'',reg:''}; // Gerência e, dentro do ABC, Norte ou Sul
 const abertos=new Set(['#puMotREAGENDAMENTO','#niNatReparo','#niNatInstalação']);
-const ordem={pu:{c:'c',d:-1},tm:{c:'tme',d:-1},ni:{c:'idade',d:-1}};
+const ordem={pu:{c:'c',d:-1},tm:{c:'tme',d:-1},ni:{c:'idade',d:-1},ab:{c:'v',d:-1}};
 
 /* ================= Utilidades ================= */
 const $=s=>document.querySelector(s);
@@ -36,14 +39,21 @@ const conc=r=>r.st==='Concluída', nconc=r=>r.st==='Não Concluída';
 const daTela={
   pu:r=>!r.interna&&(conc(r)||nconc(r)),
   tme:r=>(internas||!r.interna)&&(conc(r)||(tmStatus==='cn'&&nconc(r)))&&isFinite(r.dmin),
-  'nao-iniciadas':r=>(internas||!r.interna)&&r.st==='Não Iniciada' };
-function passa(r,ign){ for(const k in SL) if(k!==ign&&F[k].size&&!F[k].has(r[k])) return false; return true }
+  'nao-iniciadas':r=>(internas||!r.interna)&&r.st==='Não Iniciada',
+  abertura:r=>!r.fila&&(semOrdem||!r.interna) };
+const naGer=r=>!GER.v||((GER.v==='nossos'?r.ger==='ABC'||r.ger==='Mogi':r.ger===GER.v)&&(GER.v!=='ABC'||!GER.reg||r.reg===GER.reg));
+function passa(r,ign){ if(!naGer(r)) return false; for(const k in SL) if(k!==ign&&F[k].size&&!F[k].has(r[k])) return false; return true }
 const filtrados=ign=>BASE.filter(r=>daTela[PAG](r)&&passa(r,ign));
 const alterna=(s,v)=>{s.has(v)?s.delete(v):s.add(v);render()};
 
 /* ================= Segmentações ================= */
 function montarSlicers(){
   const s=$('#slicers'); s.innerHTML='';
+  const g=document.createElement('div'); g.className='slicer'; g.innerHTML='<label for="selGer">Gerência</label><select id="selGer" class="sel"><option value="">Tudo</option><option value="nossos">ABC e Mogi</option><option value="ABC">ABC</option><option value="Mogi">Mogi</option><option value="Demais">Demais</option></select>'; s.appendChild(g);
+  const g2=document.createElement('div'); g2.className='slicer'; g2.id='slReg'; g2.innerHTML='<label for="selReg">Região do ABC</label><select id="selReg" class="sel"><option value="">Norte e Sul</option><option value="Norte">Norte</option><option value="Sul">Sul</option></select>'; g2.title='Norte: Santo André e São Caetano do Sul. Sul: São Bernardo do Campo e Diadema.'; s.appendChild(g2);
+  g.querySelector('select').value=GER.v; g2.querySelector('select').value=GER.reg;
+  g.querySelector('select').onchange=e=>{GER.v=e.target.value;GER.reg='';$('#selReg').value='';render()};
+  g2.querySelector('select').onchange=e=>{GER.reg=e.target.value;render()};
   for(const k in SL){
     const d=document.createElement('div'); d.className='slicer'; d.dataset.k=k;
     d.innerHTML=`<label>${SL[k]}</label><button class="valor" aria-label="${SL[k]}"><span></span></button><div class="pop"></div>`;
@@ -54,8 +64,11 @@ function montarSlicers(){
   s.appendChild(ts); ts.querySelector('select').onchange=e=>{tmStatus=e.target.value;render()};
   const t=document.createElement('label'); t.className='toggle'; t.id='tgInt'; t.innerHTML='<input type="checkbox" id="chkInt"><span>Incluir atividades internas</span>';
   s.appendChild(t); t.querySelector('input').onchange=e=>{internas=e.target.checked;render()};
+  const so=document.createElement('label'); so.className='toggle'; so.id='tgSem'; so.innerHTML='<input type="checkbox" id="chkSem"><span>Incluir técnicos sem ordem</span>';
+  s.appendChild(so); so.querySelector('input').onchange=e=>{semOrdem=e.target.checked;render()};
+  $('#chkInt').checked=internas; $('#selSt').value=tmStatus; $('#chkSem').checked=semOrdem;
   const l=document.createElement('button'); l.className='limpar'; l.textContent='Limpar filtros';
-  l.onclick=()=>{for(const k in F)F[k].clear();for(const p in P)for(const k in P[p])P[p][k].clear();internas=false;tmStatus='c';$('#chkInt').checked=false;$('#selSt').value='c';render()};
+  l.onclick=()=>{for(const k in F)F[k].clear();for(const p in P)for(const k in P[p])P[p][k].clear();internas=semOrdem=false;GER.v=GER.reg='';$('#selGer').value=$('#selReg').value='';$('#chkSem').checked=false;tmStatus='c';$('#chkInt').checked=false;$('#selSt').value='c';render()};
   s.appendChild(l);
 }
 function abrirPop(d,k){
@@ -78,7 +91,7 @@ document.addEventListener('click',()=>document.querySelectorAll('.pop.aberto').f
 const rotFiltro=(k,v)=>k==='faixa'?FAIXAS_TME[v][0]:k==='hora'?rotHora(v):k==='qtd'?(v==='8'?'8 ou mais':v):v;
 function atualizarSlicers(){
   document.querySelectorAll('.slicer[data-k]').forEach(d=>{const s=F[d.dataset.k];d.querySelector('.valor span').textContent=s.size===0?'Tudo':s.size===1?[...s][0]:`${s.size} selecionados`});
-  $('#slSt').hidden=PAG!=='tme'; $('#tgInt').hidden=PAG==='pu';
+  $('#slSt').hidden=PAG!=='tme'; $('#tgInt').hidden=PAG==='pu'||PAG==='abertura'; $('#tgSem').hidden=PAG!=='abertura'; $('#slReg').hidden=GER.v!=='ABC';
   $('#chips').innerHTML=Object.keys(PF[PAG]).filter(k=>P[PAG][k].size).map(k=>`<span class="chip">${PF[PAG][k]}: ${esc([...P[PAG][k]].sort().map(v=>rotFiltro(k,v)).join(', '))} <button data-k="${k}" aria-label="Remover filtro">×</button></span>`).join('');
   $('#chips').querySelectorAll('button').forEach(b=>b.onclick=()=>{P[PAG][b.dataset.k].clear();render()});
 }
@@ -88,10 +101,10 @@ const VAZIO='<span class="nota">Sem dados para os filtros atuais</span>';
 const kpis=(el,l)=>{$(el).innerHTML=l.map(([r,n,s,m])=>`<div class="kpi ${m?'mag':''}"><div class="rot">${r}</div><div class="num">${n}</div><div class="sub">${s}</div></div>`).join('')};
 // d: [chave, rótulo, valor, texto, dica, crítico]
 function colunas(el,d,sel){
-  const m=Math.max(1,...d.map(x=>x[2]||0)), e=$(el); e.classList.toggle('tem-sel',sel.size>0);
-  e.innerHTML=d.length?d.map(x=>`<div class="col ${x[5]?'critico':''} ${sel.has(x[0])?'sel':''}" data-v="${esc(x[0])}" data-tip="${esc(x[1])}|${esc(x[4])}"><span class="v">${x[3]}</span><span class="b" style="height:${(x[2]||0)/m*85}%"></span></div>`).join(''):VAZIO;
+  const m=Math.max(1,...d.map(x=>x[2]||0)), e=$(el); e.classList.toggle('tem-sel',!!sel&&sel.size>0);
+  e.innerHTML=d.length?d.map(x=>`<div class="col ${x[5]?'critico':''} ${sel?'':'fixa'} ${sel&&sel.has(x[0])?'sel':''}" data-v="${esc(x[0])}" data-tip="${esc(x[1])}|${esc(x[4])}"><span class="v">${x[3]}</span><span class="b" style="height:${(x[2]||0)/m*85}%"></span></div>`).join(''):VAZIO;
   $(el+'X').innerHTML=d.map(x=>`<span title="${esc(x[1])}">${esc(x[1])}</span>`).join('');
-  e.querySelectorAll('.col').forEach(c=>c.onclick=()=>alterna(sel,c.dataset.v));
+  if(sel) e.querySelectorAll('.col').forEach(c=>c.onclick=()=>alterna(sel,c.dataset.v));
 }
 // d: [chave, valor, texto, dica]
 function barras(el,d,sel){
@@ -178,7 +191,7 @@ function telaPU(){
 /* ================= Tela 2: TME ================= */
 const faixaTme=r=>String(FAIXAS_TME.findIndex(f=>r.dmin>=f[1]&&r.dmin<f[2]));
 const faixaHora=r=>r.hora<0?'':String(Math.min(18,Math.max(8,r.hora)));
-const rotHora=v=>v==='8'?'até 8h':v==='18'?'18h+':v+'h';
+const rotHora=v=>v==='8'?'até 8h59':v==='18'?'18h+':v+'h';
 const tme=rs=>media(rs.map(r=>r.dmin));
 let tmLista=[], tmOs=[];
 const COLS_TM=[['nome','Técnico'],['id','ID'],['es','ES'],['cidade','Cidade'],['v','Ordens',1,fmt],['tme','TME',1,v=>`<b>${hhmm(v)}</b>`,r=>r.tme>LIMITE_TME,r=>hhmm(r.tme)],['max','Mais longa',1,hhmm,r=>r.max>LIMITE_TME,r=>hhmm(r.max)],['lento',`Acima de ${LIMITE_TME/60}h`,1,v=>v||''],['desl','Desloc. médio',1,hhmm,null,r=>hhmm(r.desl)]];
@@ -231,6 +244,40 @@ function telaNI(){
   tabela('#niTab',COLS_NI,niLista,ordem.ni,null,telaNI);
 }
 
+/* ================= Tela 4: Abertura de horário ================= */
+let abLista=[];
+const COLS_AB=[['nome','Técnico'],['id','ID'],['sit','Situação',0,v=>`<span class="tag ${v==='Não iniciou'?'cab':''}">${esc(v)}</span>`,null,r=>r.sit],['ger','Gerência'],['es','ES'],['cidade','Cidade'],['v','Ordens',1,fmt],['ni','Não iniciadas',1,v=>v||''],['cur','Em curso',1,v=>v||''],['n','Não concluídas',1,v=>v||''],['ca','Canceladas',1,v=>v||''],['jan1','1ª janela'],['ini1','1º início'],['mot','Último motivo'],['bkt','Bucket']];
+function linhaAb(t){
+  const q=t.rs, ab=q.filter(r=>r.st!=='Cancelada'), n=f=>q.filter(f).length, top=k=>{const c=contar(q.filter(r=>r[k]),k)[0];return c?c[0]:''}, min=l=>l.filter(Boolean).sort()[0]||'';
+  const nc=q.filter(nconc).sort((a,b)=>a.fim.localeCompare(b.fim)).pop();
+  return {id:t.id,nome:t.nome,rs:q.length?q:t.todas,sit:t.sit,ger:contar(q,'ger').map(x=>x[0]==='ABC'?'ABC '+(q.find(r=>r.ger==='ABC').reg):x[0])[0]||'',es:top('es'),cidade:top('cidade'),bkt:top('bkt'),v:q.length,
+    ni:n(r=>r.st!=='Cancelada'&&!nconc(r)&&!EM_CURSO.test(r.st)),cur:n(r=>EM_CURSO.test(r.st)),n:n(nconc),ca:n(r=>r.st==='Cancelada'),
+    jan1:min(ab.map(r=>r.janela)),ini1:min(q.filter(r=>nconc(r)||EM_CURSO.test(r.st)).map(r=>r.ini)),mot:nc?nc.mot||nc.ctx:''};
+}
+function telaAbertura(){
+  const p=P.abertura, R=filtrados(), ids=new Set(R.map(r=>r.idt)), T=[...ids].map(i=>TEC.get(i)), com=T.filter(t=>t.rs.length), Z=T.filter(t=>t.sit!=='ok').map(linhaAb), zc=Z.filter(t=>t.v), n=s=>Z.filter(t=>t.sit===s).length;
+  kpis('#abKpis',[
+    ['Sem baixa produtiva',fmt(zc.length),pct(zc.length,com.length)+' dos técnicos com ordem',true],
+    ['Técnicos com ordem',fmt(com.length),`${fmt(com.length-zc.length)} já concluíram alguma`],
+    ['Não iniciou',fmt(n('Não iniciou')),'nenhuma ordem começada',true],
+    ['Iniciou, sem baixa',fmt(n('Iniciou, sem baixa')),'iniciada, em rota ou suspensa'],
+    ['Só não concluída',fmt(n('Só não concluída')),'foi ao cliente, sem produtiva'],
+    ['Todas canceladas',fmt(n('Todas canceladas')),'ficou sem ordem válida']]);
+  const h=new Map(); com.filter(t=>t.sit==='ok').forEach(t=>{const f=t.rs.filter(conc).map(r=>r.fim).filter(Boolean).sort()[0]; if(!f)return; const k=String(Math.min(18,Math.max(8,+f.slice(0,2)))); h.set(k,(h.get(k)||0)+1)});
+  let ac=0; const d=[...h].sort((a,b)=>a[0]-b[0]).map(([k,q])=>{ac+=q;return [k,rotHora(k),q,fmt(q),`${fmt(q)} técnicos fizeram a 1ª baixa. Até aqui: ${pct(ac,com.length)}`]});
+  if(com.length) d.push(['x','Sem baixa',zc.length,fmt(zc.length),`${fmt(zc.length)} técnicos (${pct(zc.length,com.length)})`,true]);
+  colunas('#abHora',d,null);
+  const okB=t=>!p.bktT.size||p.bktT.has(t.bkt), okS=t=>!p.sit.size||p.sit.has(t.sit);
+  barras('#abSit',contar(Z.filter(okB),'sit').map(([k,q])=>[k,q,fmt(q),`${fmt(q)} técnicos`]),p.sit);
+  barras('#abBkt',contar(Z.filter(t=>t.bkt&&okS(t)),'bkt').slice(0,12).map(([k,q])=>[k,q,fmt(q),`${fmt(q)} técnicos`]),p.bktT);
+  const sb=rs=>nTec(rs.filter(r=>TEC.get(r.idt).sit!=='ok'));
+  matriz('#abMat',R.filter(r=>!r.interna),[['Sem baixa',rs=>{const v=sb(rs);return [v,fmt(v)]}],['Técnicos com ordem',rs=>[0,fmt(nTec(rs))]],['% sem baixa',rs=>[0,pct(sb(rs),nTec(rs))]]]);
+  const q=$('#abBusca').value.trim().toLowerCase();
+  abLista=ordenar(Z.filter(t=>okB(t)&&okS(t)&&(!q||(t.nome+' '+t.id).toLowerCase().includes(q))),ordem.ab);
+  $('#abSub').textContent=`${fmt(abLista.length)} técnicos${nMais(abLista.length)} · clique para ver as ordens`;
+  tabela('#abTab',COLS_AB,abLista,ordem.ab,subOs,telaAbertura);
+}
+
 /* ================= Acessos (gestor) ================= */
 let USUARIOS=[];
 function telaAcessos(){
@@ -243,7 +290,7 @@ function telaAcessos(){
 }
 
 /* ================= Montagem ================= */
-const TELAS={pu:telaPU,tme:telaTME,'nao-iniciadas':telaNI};
+const TELAS={pu:telaPU,tme:telaTME,'nao-iniciadas':telaNI,abertura:telaAbertura};
 function render(manterPop){
   if(!BASE.length||!TELAS[PAG]) return; atualizarSlicers(); TELAS[PAG]();
   if(!manterPop) document.querySelectorAll('.pop.aberto').forEach(p=>p.classList.remove('aberto'));
@@ -259,7 +306,7 @@ addEventListener('hashchange',()=>abrirPag(location.hash.slice(1)));
 
 function vazio(t,x,drop){$('#vzTit').textContent=t;$('#vzTxt').textContent=x||'';$('#drop').hidden=!drop}
 function mostrar(rows,meta){
-  BASE=derivar(rows,meta.ref); META=meta; const d=new Date(meta.ref),p=n=>String(n).padStart(2,'0');
+  BASE=derivar(rows,meta.ref); TEC=tecnicosDoDia(BASE); META=meta; const d=new Date(meta.ref),p=n=>String(n).padStart(2,'0');
   $('#infoCarga').textContent=`base de ${p(d.getDate())}/${p(d.getMonth()+1)}/${d.getFullYear()} ${p(d.getHours())}:${p(d.getMinutes())} · ${fmt(BASE.length)} atividades`;
   montarSlicers(); abrirPag(PAG);
 }
@@ -294,11 +341,12 @@ $('#arquivo').onchange=e=>{if(e.target.files[0])carregarArquivo(e.target.files[0
 document.addEventListener('dragover',e=>{e.preventDefault();$('#drop').classList.add('sobre')});
 document.addEventListener('dragleave',e=>{if(!e.relatedTarget)$('#drop').classList.remove('sobre')});
 document.addEventListener('drop',e=>{e.preventDefault();$('#drop').classList.remove('sobre');const f=e.dataTransfer.files[0];if(f)carregarArquivo(f)});
-$('#puBusca').oninput=telaPU; $('#tmBusca').oninput=$('#tmMin').oninput=telaTME; $('#niBusca').oninput=telaNI;
+$('#puBusca').oninput=telaPU; $('#tmBusca').oninput=$('#tmMin').oninput=telaTME; $('#niBusca').oninput=telaNI; $('#abBusca').oninput=telaAbertura;
 $('#puExp').onclick=()=>csv(COLS_PU,puLista,'pu_tecnicos.csv');
 $('#tmExp').onclick=()=>csv(COLS_TM,tmLista,'tme_tecnicos.csv');
 $('#tmExpOs').onclick=()=>csv(COLS_OS,tmOs,'tme_ordens.csv');
 $('#niExp').onclick=()=>csv(COLS_NI,niLista,'nao_iniciadas.csv');
+$('#abExp').onclick=()=>csv(COLS_AB,abLista,'abertura_de_horario.csv');
 const tip=$('#tip');
 document.addEventListener('mousemove',e=>{const t=e.target.closest&&e.target.closest('[data-tip]');if(!t){tip.style.display='none';return}
   const i=t.dataset.tip.lastIndexOf('|');tip.innerHTML=`<b>${esc(t.dataset.tip.slice(0,i))}</b>${esc(t.dataset.tip.slice(i+1))}`;tip.style.display='block';tip.style.left=Math.min(e.clientX+14,innerWidth-tip.offsetWidth-8)+'px';tip.style.top=(e.clientY+14)+'px'});

@@ -172,7 +172,7 @@ button{font-family:inherit;font-size:inherit;cursor:pointer}
 .bt-ok{border:0;background:var(--roxo);color:#fff;padding:5px 12px}.bt-ok:hover{background:var(--roxo-esc)}
 .bt-no{border:1px solid var(--borda);background:#fff;color:var(--txt);padding:4px 10px;margin-left:6px}.bt-no:hover{background:var(--fundo)}
 .tag.pend{background:#FDE6F2;color:#A3005A}.tag.lib{background:#E3F1E3;color:#0B5A0B}
-.col .b{flex:none}.slicer .sel{height:18px;margin-left:-4px}
+.col .b{flex:none}.col.fixa{cursor:default}.slicer .sel{height:18px;margin-left:-4px}
 button:focus-visible,input:focus-visible,select:focus-visible,.marca:focus-visible{outline:2px solid var(--mag);outline-offset:1px}
 @media (max-width:1100px){.pagina .kpis{grid-template-columns:repeat(3,1fr)}}
 @media (max-width:640px){.pagina .kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.topo .carga,.quem{display:none}.topo{gap:8px;padding:0 10px}.topo .titulo{overflow:hidden;text-overflow:ellipsis}.btn-topo{padding:6px 8px;white-space:nowrap}
@@ -259,6 +259,25 @@ button:focus-visible,input:focus-visible,select:focus-visible,.marca:focus-visib
           </div>
         </div>
       </section>
+
+      <section class="pagina" data-pag="abertura">
+        <div class="kpis" id="abKpis"></div>
+        <div class="grade">
+          <div class="vis c7">
+            <h3>Hora da primeira baixa produtiva <small>técnicos que concluíram a primeira ordem em cada hora</small></h3>
+            <div class="colunas" id="abHora"></div><div class="eixo" id="abHoraX"></div>
+            <div class="legenda"><span><i style="background:var(--roxo)"></i>já baixaram</span><span><i style="background:var(--mag)"></i>nenhuma baixa produtiva até a hora da base</span></div>
+          </div>
+          <div class="vis c5"><h3>Situação de quem está sem baixa <small>clique para filtrar</small></h3><div class="hb" id="abSit"></div></div>
+          <div class="vis c5"><h3>Buckets com mais técnicos sem baixa <small>top 12 · clique para filtrar</small></h3><div class="hb" id="abBkt"></div></div>
+          <div class="vis c7"><h3>ES ▸ Cidade ▸ AT <small>clique no ▸ para abrir</small></h3><div class="rolagem" style="max-height:300px"><table class="tab" id="abMat"></table></div></div>
+          <div class="vis c12">
+            <h3>Técnicos sem baixa produtiva <small id="abSub"></small></h3>
+            <div class="ferr"><input type="search" id="abBusca" placeholder="Buscar técnico…" style="width:300px"><button class="btn" id="abExp">Exportar CSV</button></div>
+            <div class="rolagem" style="max-height:560px"><table class="tab" id="abTab"></table></div>
+          </div>
+        </div>
+      </section>
     </div>
 
     <section class="pagina" data-pag="acessos">
@@ -275,17 +294,18 @@ button:focus-visible,input:focus-visible,select:focus-visible,.marca:focus-visib
   <button data-pag="pu">PU</button>
   <button data-pag="tme">TME</button>
   <button data-pag="nao-iniciadas">Não iniciadas</button>
+  <button data-pag="abertura">Abertura de horário</button>
   <button data-pag="acessos" hidden>Acessos<span class="nbad" id="acN" hidden></span></button>
 </nav>
 <div class="aviso" id="aviso" role="status"></div>
 <div class="tip" id="tip"></div>
 
-<script src="firebase-app-compat.js"></script>
-<script src="firebase-auth-compat.js"></script>
-<script src="firebase-firestore-compat.js"></script>
-<script src="config.js"></script>
-<script src="base.js"></script>
-<script src="acesso.js"></script>
-<script src="painel.js"></script>
+<script src="firebase-app-compat.js?v=3"></script>
+<script src="firebase-auth-compat.js?v=3"></script>
+<script src="firebase-firestore-compat.js?v=3"></script>
+<script src="config.js?v=3"></script>
+<script src="base.js?v=3"></script>
+<script src="acesso.js?v=3"></script>
+<script src="painel.js?v=3"></script>
 </body>
 </html>

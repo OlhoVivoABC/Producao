@@ -104,8 +104,33 @@ function natureza(r){
   if(/^Migra/.test(c)) return 'Migração de tecnologia';
   return 'Serviços';
 }
+/* Gerência: cidades dos clusters ABC e Mogi, iguais às do Projeto Cabista FU. Todo o resto é "Demais". */
+const GERENCIAS = {
+  'SANTO ANDRE':['ABC','Norte'], 'SAO CAETANO DO SUL':['ABC','Norte'], 'SAO BERNARDO DO CAMPO':['ABC','Sul'], 'DIADEMA':['ABC','Sul'],
+  'ARUJA':['Mogi',''], 'BIRITIBA MIRIM':['Mogi',''], 'FERRAZ DE VASCONCELOS':['Mogi',''], 'GUARAREMA':['Mogi',''], 'ITAQUAQUECETUBA':['Mogi',''],
+  'MAUA':['Mogi',''], 'MOGI DAS CRUZES':['Mogi',''], 'POA':['Mogi',''], 'RIBEIRAO PIRES':['Mogi',''], 'SUZANO':['Mogi','']
+};
+const semAcento = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().replace(/[-\s]+/g,' ').trim();
+
+/* Abertura de horário: situação de cada técnico, olhando todas as ordens de cliente dele no dia */
+const EM_CURSO = /^(iniciada|em rota|suspensa)$/i;
+function situacaoTec(os){
+  if(!os.length) return 'Sem ordem de cliente';
+  if(os.some(r=>r.st==='Concluída')) return 'ok';
+  if(os.some(r=>EM_CURSO.test(r.st))) return 'Iniciou, sem baixa';
+  if(os.some(r=>r.st==='Não Concluída')) return 'Só não concluída';
+  if(os.every(r=>r.st==='Cancelada')) return 'Todas canceladas';
+  return 'Não iniciou';
+}
+function tecnicosDoDia(rows){
+  const m=new Map();
+  for(const r of rows){ if(r.fila) continue; let t=m.get(r.idt); if(!t) m.set(r.idt,t={id:r.idt,nome:r.tec,rs:[],todas:[]}); t.todas.push(r); if(!r.interna) t.rs.push(r); }
+  for(const t of m.values()) t.sit=situacaoTec(t.rs);
+  return m;
+}
 function derivar(rows, ref){
   for(const r of rows){
+    if(r.cid0===undefined) r.cid0=r.cidade;
     r.interna = !r.pon;                       // ordem de cliente = tem PON
     r.nat = natureza(r);
     r.fila = /^Bucket/i.test(r.tec);          // ainda na fila, sem técnico
@@ -114,6 +139,7 @@ function derivar(rows, ref){
     r.es = /^[A-Z]{2,3}$/.test(es)&&!r.interna ? es : '(sem ES)';
     r.at = /^[A-Z]{2}$/.test(at)&&!r.interna ? at : '(sem AT)';
     r.cidade = (!r.interna && r.cidade) || '(sem cidade)';
+    const g=GERENCIAS[semAcento(r.cid0)]; r.ger = g?g[0]:r.interna?'':'Demais'; r.reg = g?g[1]:'';
     r.seg = r.seg || '(sem segmento)'; r.rede = r.rede || '(sem rede)';
     r.dmin = minutos(r.dur); r.dsl = minutos(r.desl);
     const h=minutos(r.ini); r.hora = isFinite(h)?Math.floor(h/60):-1;
@@ -133,6 +159,7 @@ const media = v => v.length ? v.reduce((s,x)=>s+x,0)/v.length : NaN;
 function resumir(rows, ref){
   const os=rows.filter(r=>!r.interna), c=os.filter(r=>r.st==='Concluída'), campo=os.filter(r=>r.st==='Concluída'||r.st==='Não Concluída');
   const tec=new Set(campo.map(r=>r.idt)).size, ni=os.filter(r=>r.st==='Não Iniciada');
-  return {total:os.length, concluidas:c.length, tecnicos:tec, pu:tec?c.length/tec:null, tme:c.length?media(c.map(r=>r.dmin).filter(isFinite)):null, ni:ni.length, venc:ni.filter(r=>r.vencida).length};
+  const td=[...tecnicosDoDia(rows).values()].filter(t=>t.rs.length);
+  return {comOrdem:td.length, semBaixa:td.filter(t=>t.sit!=='ok').length, total:os.length, concluidas:c.length, tecnicos:tec, pu:tec?c.length/tec:null, tme:c.length?media(c.map(r=>r.dmin).filter(isFinite)):null, ni:ni.length, venc:ni.filter(r=>r.vencida).length};
 }
 const hhmm = m => isFinite(m)&&m!==null ? `${Math.floor(Math.round(m)/60)}:${String(Math.round(m)%60).padStart(2,'0')}` : '–';
