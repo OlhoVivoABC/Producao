@@ -255,12 +255,12 @@ h1 span{display:block}
   </footer>
 </main>
 
-<script src="firebase-app-compat.js?v=10"></script>
-<script src="firebase-auth-compat.js?v=10"></script>
-<script src="firebase-firestore-compat.js?v=10"></script>
-<script src="config.js?v=10"></script>
-<script src="base.js?v=10"></script>
-<script src="acesso.js?v=10"></script>
+<script src="firebase-app-compat.js?v=11"></script>
+<script src="firebase-auth-compat.js?v=11"></script>
+<script src="firebase-firestore-compat.js?v=11"></script>
+<script src="config.js?v=11"></script>
+<script src="base.js?v=11"></script>
+<script src="acesso.js?v=11"></script>
 <script>
 /* ================= Situação do acesso ================= */
 const fmt = n => n.toLocaleString('pt-BR');
@@ -315,7 +315,7 @@ function preencher(meta){
     `<div><b>${r.pu==null?'–':r.pu.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2})}</b><span>${r.pontos==null?'concluídas por técnico':'PU por técnico'}</span></div>` +
     `<div><b>${hhmm(r.tme)}</b><span>tempo médio de execução</span></div>`;
   const d = new Date(meta.ref), p = n => String(n).padStart(2,'0');
-  ref.hidden = false; ref.querySelector('span').textContent = `Base de ${p(d.getDate())}/${p(d.getMonth()+1)}/${d.getFullYear()} às ${p(d.getHours())}:${p(d.getMinutes())}${r.escopo?' · '+r.escopo:''}`;
+  ref.hidden = false; ref.querySelector('span').textContent = `Base de ${p(d.getDate())}/${p(d.getMonth()+1)}/${d.getFullYear()} às ${p(d.getHours())}:${p(d.getMinutes())}${r.escopo?' · '+r.escopo:''}${meta.minha?' · só sua':''}`;
   $('#dPu').textContent = `${r.pontos==null?'':fmt(r.pontos)+' pontos, '}${fmt(r.concluidas)} concluídas, ${fmt(r.tecnicos)} técnicos`;
   $('#dTme').textContent = `${hhmm(r.tme)} por ordem concluída`;
   $('#dNi').textContent = `${fmt(r.ni)} não iniciadas, ${fmt(r.venc)} com janela vencida`;
@@ -517,7 +517,9 @@ Acesso.observar(s => {
   const ok = s.estado==='liberado';
   $('#janelas').hidden = !ok; $('#cartao').hidden = ok;
   if(ok){
-    if(!vendoBase){ vendoBase = true; Acesso.observarBase(preencher, () => preencher(null)); }
+    if(!vendoBase){ vendoBase = true; (s.gestor ? Promise.resolve(null) : Acesso.lerMinha()).then(minha => { // quem tem base própria mais nova vê os números dela
+      const mostra = m => preencher(minha && (!m || minha.meta.ref >= m.ref) ? {...minha.meta, minha:true} : m);
+      Acesso.observarBase(mostra, () => mostra(null)); }); }
   } else { RESUMO = null; $('#base').innerHTML = ''; $('#ref').hidden = true; if(vendoBase && s.estado!=='erro'){ location.reload(); return; } cartao(s); }
   requestAnimationFrame(montarFibras);
 });

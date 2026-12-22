@@ -19,7 +19,7 @@ const Acesso = {
   },
   async _situacao(u,cb){
     if(this._off){this._off();this._off=null}
-    if(!u) return cb({estado:'fora'});
+    if(!u){ this.limparMinhas(); return cb({estado:'fora'}); }
     if(u.email.toLowerCase()===EMAIL_GESTOR.toLowerCase()){
       if(!u.emailVerified) return cb({estado:'verificar',user:u});
       await u.getIdToken(true).catch(()=>{});
@@ -34,7 +34,7 @@ const Acesso = {
     }catch(e){ return cb({estado:'erro',user:u,erro:e}); }
     if(auth.currentUser!==u) return;
     this._off=ref.onSnapshot(d=>{
-      const s=d.exists?d.data().status:'recusado';
+      const s=d.exists?d.data().status:'recusado'; if(s!=='liberado') this.limparMinhas();
       cb({estado:['liberado','pendente'].includes(s)?s:'recusado',gestor:false,user:u,dados:d.data()});
     },e=>cb({estado:'erro',user:u,erro:e}));
   },
@@ -48,6 +48,12 @@ const Acesso = {
   /* ---------- gestor ---------- */
   usuarios:(cb,err)=>db.collection('usuarios').onSnapshot(s=>cb(s.docs.map(d=>({uid:d.id,...d.data()}))),err),
   decidir:(uid,status)=>db.collection('usuarios').doc(uid).update({status,decididoEm:firebase.firestore.FieldValue.serverTimestamp()}),
+
+  /* ---------- base pessoal: fica só neste navegador, some ao sair ou perder o acesso ---------- */
+  _minha:()=>'minha_'+(auth&&auth.currentUser?auth.currentUser.uid:'local'),
+  lerMinha(){ return idb('get',null,this._minha()).then(x=>x||null).catch(()=>null) },
+  gravarMinha(meta,bytes){ return idb('put',{meta,bytes},this._minha()) },
+  limparMinhas:()=>idb('limpar').catch(()=>{}),
 
   /* ---------- base ---------- */
   observarBase(cb,err){ // meta da base atual, ou null
@@ -112,7 +118,7 @@ const Acesso = {
 function idb(op,val,chave='atual'){ return new Promise((ok,er)=>{ const q=indexedDB.open('atividades_dia',1);
   q.onupgradeneeded=()=>q.result.createObjectStore('b'); q.onerror=()=>er(q.error);
   q.onsuccess=()=>{const t=q.result.transaction('b',op==='get'||op==='dias'?'readonly':'readwrite').objectStore('b'),
-    r=op==='get'?t.get(chave):op==='dias'?t.getAll(IDBKeyRange.bound('pu_','pu_~')):op==='del'?t.delete(chave):t.put(val,chave); r.onsuccess=()=>ok(r.result); r.onerror=()=>er(r.error)}; }); }
+    r=op==='get'?t.get(chave):op==='dias'?t.getAll(IDBKeyRange.bound('pu_','pu_~')):op==='del'?t.delete(chave):op==='limpar'?t.delete(IDBKeyRange.bound('minha_','minha_~')):t.put(val,chave); r.onsuccess=()=>ok(r.result); r.onerror=()=>er(r.error)}; }); }
 
 function erroPt(e){
   return ({'auth/invalid-email':'E-mail inválido.','auth/email-already-in-use':'Este e-mail já tem cadastro. Use "Entrar".','auth/weak-password':'A senha precisa ter pelo menos 6 caracteres.',

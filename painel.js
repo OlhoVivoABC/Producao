@@ -507,6 +507,16 @@ function mostrar(rows,meta){
   if(GESTOR&&(meta.v||1)<2) aviso('Carregue a base do dia mais uma vez: a versão nova guarda a matrícula do técnico, que liga ao supervisor');
 }
 let enviando=false;
+/* ---------- base da equipe (gestor) x minha base (cada pessoa, só para si) ----------
+   Abre a mais recente das duas; a pessoa pode alternar pela faixa no topo. */
+let COMP=null, MINHA=null, escolha='';
+const verMinha=()=>!!MINHA&&(escolha?escolha==='minha':!COMP||MINHA.meta.ref>=COMP.ref);
+const quando=r=>new Date(r).toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'});
+function faixaMinha(){
+  const m=verMinha(); $('#minha').hidden=!MINHA; if(!MINHA) return;
+  $('#minhaTxt').textContent=m?`Você está vendo a sua base, de ${quando(MINHA.meta.ref)}. Só você vê.${COMP?` A da equipe é de ${quando(COMP.ref)}.`:''}`:`Você está vendo a base da equipe, de ${quando(COMP.ref)}. A sua é de ${quando(MINHA.meta.ref)}.`;
+  $('#minhaBt').hidden=!COMP; $('#minhaBt').textContent=m?'Ver a da equipe':'Ver a minha';
+}
 /* "Carregar base" aceita qualquer uma das três planilhas, juntas ou separadas: o site reconhece pelas colunas */
 async function tipoPlanilha(f){
   for(const [t,d,o] of [['cad',...DEF_APOIO.cad],['pontos',...DEF_APOIO.pontos],['base',COLS,COL_OBRIG]]){
@@ -516,10 +526,10 @@ async function tipoPlanilha(f){
   throw new Error('Não reconheci esta planilha. Use a de atividades, a ABERTURA DE HORÁRIO ou a tabela de PU');
 }
 async function carregarTudo(files){
-  if(!GESTOR||enviando||!files.length) return; const l=[], erros=[];
+  if(!LIBERADO||enviando||!files.length) return; const l=[], erros=[];
   aviso('Reconhecendo as planilhas…',true);
-  for(const f of files){ try{ if(!/\.xls[xm]$/i.test(f.name)) throw new Error('não é .xlsx nem .xlsm'); l.push([await tipoPlanilha(f),f]) }catch(e){erros.push(f.name+': '+erroPt(e))} }
-  const ord=['pontos','cad','base'], nome={pontos:'tabela de PU',cad:'cadastro da equipe',base:'base do dia'}, ok=[]; l.sort((a,b)=>ord.indexOf(a[0])-ord.indexOf(b[0]));
+  for(const f of files){ try{ if(!/\.xls[xm]$/i.test(f.name)) throw new Error('não é .xlsx nem .xlsm'); const t=await tipoPlanilha(f); if(t!=='base'&&!GESTOR) throw new Error('esta planilha só o gestor troca; aqui você atualiza a de atividades'); l.push([t,f]) }catch(e){erros.push(f.name+': '+erroPt(e))} }
+  const ord=['pontos','cad','base'], nome={pontos:'tabela de PU',cad:'cadastro da equipe',base:GESTOR?'base do dia':'base do dia, só para você'}, ok=[]; l.sort((a,b)=>ord.indexOf(a[0])-ord.indexOf(b[0]));
   for(const [t,f] of l){ const e=t==='base'?await carregarArquivo(f):await carregarApoio(t,f); e?erros.push(f.name+': '+e):ok.push(nome[t]) }
   aviso((ok.length?'Carregado: '+ok.join(', ')+'. ':'')+(erros.length?'Não entrou: '+erros.join('; '):''),true); setTimeout(()=>$('#aviso').style.display='none',erros.length?12000:5000);
   avisoFalta();
@@ -552,6 +562,7 @@ async function chegouApoio(tipo,d,resumo){ chegou[tipo]=true; usarApoio(tipo,d?{
 function reaplicar(resumo){
   if(BASE.length){vincular(BASE); montarEquipe(); if(resumo&&GESTOR){const r=fazerResumo(); META.resumo=r; Acesso.gravarResumo(r).catch(()=>{})}}
   if(HIST.length) vincular(HIST); render(); if(GESTOR){telaBases(); telaSem()}
+  else if(BASE.length&&verMinha()){const r=fazerResumo(); if(JSON.stringify(r)!==JSON.stringify(MINHA.meta.resumo)){MINHA.meta.resumo=r; Acesso.gravarMinha(MINHA.meta,MINHA.bytes).catch(()=>{})}} // capa em dia
 }
 /* ---------- Sem cadastro: o gestor completa à mão o que não veio nas planilhas ---------- */
 let semMarcados=new Set(), manualJson='';
@@ -632,7 +643,7 @@ function telaBases(){
   $('#bsFora').hidden=!s.length; $('#bsFora').onclick=()=>csv([['nome','Técnico'],['id','ID técnico'],['login','Login'],['cidade','Cidade'],['q','Ordens']],s.map(t=>({nome:t.nome,id:t.id,login:(t.rs.find(r=>r.login)||{}).login||'',cidade:contar(t.rs,'cidade')[0][0],q:t.rs.length})),'tecnicos_fora_do_cadastro.csv');
 }
 async function carregarArquivo(file){
-  if(!GESTOR||enviando) return; enviando=true; $('#btnCarregar').disabled=true;
+  if(!LIBERADO||enviando) return; enviando=true; $('#btnCarregar').disabled=true;
   try{
     if(!/\.xlsx$/i.test(file.name)) throw new Error('Escolha o arquivo .xlsx de atividades');
     aviso('Lendo a planilha…',true);
@@ -640,18 +651,26 @@ async function carregarArquivo(file){
     aviso('Preparando a base…',true); const bytes=await compactar(rows);
     const meta={v:VERSAO_BASE,ref,arquivo:file.name,linhas:rows.length,resumo:null};
     const antes=BASE; BASE=derivar(rows,ref); montarEquipe(); meta.resumo=fazerResumo(); BASE=antes; montarEquipe();
-    await Acesso.gravarBase(bytes,meta,(i,n)=>aviso(`Enviando a base… ${i} de ${n}`,true));
-    if(MODO==='local') mostrar(rows,meta);
+    if(!GESTOR){ // cada pessoa atualiza só para si: não vai para o servidor
+      await Acesso.gravarMinha(meta,bytes); MINHA={meta,bytes}; escolha='minha'; await escolherBase();
+    } else await Acesso.gravarBase(bytes,meta,(i,n)=>aviso(`Enviando a base… ${i} de ${n}`,true));
+    if(MODO==='local'&&GESTOR) mostrar(rows,meta);
     aviso('Base carregada com sucesso');
   }catch(e){aviso(erroPt(e),true);setTimeout(()=>$('#aviso').style.display='none',9000);enviando=false;$('#btnCarregar').disabled=false;return erroPt(e)}
   enviando=false; $('#btnCarregar').disabled=false;
 }
 let baseId=null;
 async function baseMudou(meta){
-  if(!meta){vazio('Nenhuma base carregada',GESTOR?'Escolha as planilhas: atividades, ABERTURA DE HORÁRIO e tabela de PU. Pode marcar as três de uma vez.':'O gestor ainda não carregou a base.',GESTOR);return}
-  if(meta.id===baseId&&MODO!=='local') return; baseId=meta.id;
+  const nova=meta&&COMP&&meta.id!==COMP.id&&meta.ref>COMP.ref; COMP=meta;
+  if(nova&&MINHA&&escolha==='minha'&&meta.ref>MINHA.meta.ref){escolha='';aviso('O gestor publicou uma base mais nova que a sua')}
+  await escolherBase();
+}
+async function escolherBase(){
+  faixaMinha(); const minha=verMinha(), meta=minha?{...MINHA.meta,id:'minha'+MINHA.meta.ref+MINHA.bytes.length}:COMP;
+  if(!meta){vazio('Nenhuma base carregada',GESTOR?'Escolha as planilhas: atividades, ABERTURA DE HORÁRIO e tabela de PU. Pode marcar as três de uma vez.':'O gestor ainda não carregou a base. Você pode carregar a sua planilha de atividades, só para você.',true);return}
+  if(meta.id===baseId&&(minha||MODO!=='local')) return; baseId=meta.id;
   if(!BASE.length) vazio('Abrindo a base…');
-  try{const rows=await descompactar(await Acesso.lerBase(meta)); if(baseId===meta.id) mostrar(rows,meta)}
+  try{const rows=await descompactar(minha?MINHA.bytes:await Acesso.lerBase(meta)); if(baseId===meta.id) mostrar(rows,meta)}
   catch(e){if(baseId!==meta.id)return; baseId=null; if(BASE.length)aviso(erroPt(e)); else vazio('Não foi possível abrir a base',erroPt(e),false)}
 }
 
@@ -678,15 +697,17 @@ document.addEventListener('mousemove',e=>{const t=e.target.closest&&e.target.clo
   const i=t.dataset.tip.lastIndexOf('|');tip.innerHTML=`<b>${esc(t.dataset.tip.slice(0,i))}</b>${esc(t.dataset.tip.slice(i+1))}`;tip.style.display='block';tip.style.left=Math.min(e.clientX+14,innerWidth-tip.offsetWidth-8)+'px';tip.style.top=(e.clientY+14)+'px'});
 
 /* porta de entrada: sem liberação, volta para a capa e os dados saem da tela */
-let aberto=false;
+let aberto=false, LIBERADO=false;
+$('#minhaBt').onclick=()=>{escolha=verMinha()?'equipe':'minha';escolherBase()};
 Acesso.observar(s=>{
   if(s.estado!=='liberado'){BASE=[];$('#painel').remove();location.replace('index.html');return}
-  if(aberto) return; aberto=true; GESTOR=!!s.gestor;
-  $('#btnCarregar').hidden=!GESTOR; $('#btnSair').hidden=!s.user; $('#quem').textContent=s.user?s.user.email:'modo de conferência, sem login';
+  if(aberto) return; aberto=LIBERADO=true; GESTOR=!!s.gestor;
+  $('#btnCarregar').hidden=false; if(!GESTOR){$('#btnCarregar').textContent='Atualizar minha base';$('#btnCarregar').title='Carrega a planilha de atividades só para você. Ninguém mais vê.'} $('#btnSair').hidden=!s.user; $('#quem').textContent=s.user?s.user.email:'modo de conferência, sem login';
   if(GESTOR&&MODO==='nuvem'){document.querySelector('#abas [data-pag=acessos]').hidden=false;Acesso.usuarios(l=>{USUARIOS=l;telaAcessos()},e=>aviso(erroPt(e)));telaAcessos()}
   montarSlicers(); abrirPag(location.hash.slice(1)||'pu');
   for(const t of ['pontos','cad']) Acesso.observarApoio(t,d=>chegouApoio(t,d).catch(e=>aviso(erroPt(e))),e=>aviso(erroPt(e)));
   Acesso.observarManual(j=>{try{chegouManual(j)}catch(e){aviso(erroPt(e))}},e=>aviso(erroPt(e)));
   if(GESTOR) for(const b of ['bases','sem-cadastro']) document.querySelector(`#abas [data-pag=${b}]`).hidden=false;
-  Acesso.observarBase(baseMudou,e=>vazio('Não foi possível abrir a base',erroPt(e),false));
+  const ver=()=>Acesso.observarBase(baseMudou,e=>vazio('Não foi possível abrir a base',erroPt(e),false));
+  if(GESTOR) ver(); else Acesso.lerMinha().then(x=>{MINHA=x;ver()});
 });
