@@ -481,6 +481,28 @@ function mostrar(rows,meta){
   if(GESTOR&&(meta.v||1)<2) aviso('Carregue a base do dia mais uma vez: a versão nova guarda a matrícula do técnico, que liga ao supervisor');
 }
 let enviando=false;
+/* "Carregar base" aceita qualquer uma das três planilhas, juntas ou separadas: o site reconhece pelas colunas */
+async function tipoPlanilha(f){
+  for(const [t,d,o] of [['cad',...DEF_APOIO.cad],['pontos',...DEF_APOIO.pontos],['base',COLS,COL_OBRIG]]){
+    try{ await lerXlsx(f,()=>{if(t==='base')throw new Error('#ok')},d,o); return t }
+    catch(e){ if(e.message==='#ok') return t; if(/sem linhas/.test(e.message)) return t; if(!/Faltam as colunas/.test(e.message)) throw e }
+  }
+  throw new Error('Não reconheci esta planilha. Use a de atividades, a ABERTURA DE HORÁRIO ou a tabela de PU');
+}
+async function carregarTudo(files){
+  if(!GESTOR||enviando||!files.length) return; const l=[], erros=[];
+  aviso('Reconhecendo as planilhas…',true);
+  for(const f of files){ try{ if(!/\.xls[xm]$/i.test(f.name)) throw new Error('não é .xlsx nem .xlsm'); l.push([await tipoPlanilha(f),f]) }catch(e){erros.push(f.name+': '+erroPt(e))} }
+  const ord=['pontos','cad','base'], nome={pontos:'tabela de PU',cad:'cadastro da equipe',base:'base do dia'}, ok=[]; l.sort((a,b)=>ord.indexOf(a[0])-ord.indexOf(b[0]));
+  for(const [t,f] of l){ const e=t==='base'?await carregarArquivo(f):await carregarApoio(t,f); e?erros.push(f.name+': '+e):ok.push(nome[t]) }
+  aviso((ok.length?'Carregado: '+ok.join(', ')+'. ':'')+(erros.length?'Não entrou: '+erros.join('; '):''),true); setTimeout(()=>$('#aviso').style.display='none',erros.length?12000:5000);
+  avisoFalta();
+}
+const chegou={pontos:false,cad:false};
+function avisoFalta(){ // lembra o gestor do que falta carregar
+  const f=[!APOIO.cad&&chegou.cad&&'o cadastro da equipe (planilha ABERTURA DE HORÁRIO), que traz gerente, coordenador e supervisor',!APOIO.pontos&&chegou.pontos&&'a tabela de PU, que traz a pontuação de cada atividade'].filter(Boolean);
+  $('#falta').hidden=!GESTOR||!f.length; $('#faltaTxt').textContent='Falta carregar '+f.join(' e ')+'.';
+}
 // números da capa: sempre ABC e Mogi, com as mesmas contas das telas
 function fazerResumo(){
   const nos=r=>r.ger==='ABC'||r.ger==='Mogi', os=BASE.filter(r=>!r.interna&&nos(r)), c=os.filter(r=>conc(r)&&!r.nc), tec=nTec(os.filter(r=>!r.nc&&(conc(r)||nconc(r)))), ni=os.filter(r=>r.st==='Não Iniciada');
@@ -497,10 +519,10 @@ async function carregarApoio(tipo,file){
     await Acesso.gravarApoio(tipo,x,bytes); if(MODO==='local') chegouApoio(tipo,{...x,bytes},true);
     else {usarApoio(tipo,{...x,rows}); reaplicar(true)}
     aviso(nome+' carregada com sucesso');
-  }catch(e){aviso(erroPt(e),true);setTimeout(()=>$('#aviso').style.display='none',9000)}
-  enviando=false;
+  }catch(e){aviso(erroPt(e),true);setTimeout(()=>$('#aviso').style.display='none',9000);enviando=false;return erroPt(e)}
+  enviando=false; avisoFalta();
 }
-async function chegouApoio(tipo,d,resumo){ usarApoio(tipo,d?{...d,bytes:null,rows:await descompactar(d.bytes,Object.keys(DEF_APOIO[tipo][0]))}:null); reaplicar(resumo) }
+async function chegouApoio(tipo,d,resumo){ chegou[tipo]=true; usarApoio(tipo,d?{...d,bytes:null,rows:await descompactar(d.bytes,Object.keys(DEF_APOIO[tipo][0]))}:null); reaplicar(resumo); avisoFalta() }
 function reaplicar(resumo){
   if(BASE.length){vincular(BASE); montarEquipe(); if(resumo&&GESTOR){const r=fazerResumo(); META.resumo=r; Acesso.gravarResumo(r).catch(()=>{})}}
   if(HIST.length) vincular(HIST); render(); if(GESTOR){telaBases(); telaSem()}
@@ -588,12 +610,12 @@ async function carregarArquivo(file){
     await Acesso.gravarBase(bytes,meta,(i,n)=>aviso(`Enviando a base… ${i} de ${n}`,true));
     if(MODO==='local') mostrar(rows,meta);
     aviso('Base carregada com sucesso');
-  }catch(e){aviso(erroPt(e),true);setTimeout(()=>$('#aviso').style.display='none',9000)}
+  }catch(e){aviso(erroPt(e),true);setTimeout(()=>$('#aviso').style.display='none',9000);enviando=false;$('#btnCarregar').disabled=false;return erroPt(e)}
   enviando=false; $('#btnCarregar').disabled=false;
 }
 let baseId=null;
 async function baseMudou(meta){
-  if(!meta){vazio('Nenhuma base carregada',GESTOR?'Carregue a planilha de atividades (.xlsx). Ela alimenta as três telas.':'O gestor ainda não carregou a base.',GESTOR);return}
+  if(!meta){vazio('Nenhuma base carregada',GESTOR?'Escolha as planilhas: atividades, ABERTURA DE HORÁRIO e tabela de PU. Pode marcar as três de uma vez.':'O gestor ainda não carregou a base.',GESTOR);return}
   if(meta.id===baseId&&MODO!=='local') return; baseId=meta.id;
   if(!BASE.length) vazio('Abrindo a base…');
   try{const rows=await descompactar(await Acesso.lerBase(meta)); if(baseId===meta.id) mostrar(rows,meta)}
@@ -601,12 +623,12 @@ async function baseMudou(meta){
 }
 
 $('#titulo').textContent=document.title=NOME_SITE;
-$('#btnCarregar').onclick=$('#drop').onclick=()=>$('#arquivo').click();
+$('#btnCarregar').onclick=$('#drop').onclick=$('#faltaBt').onclick=()=>$('#arquivo').click();
 $('#btnSair').onclick=()=>Acesso.sair();
-$('#arquivo').onchange=e=>{if(e.target.files[0])carregarArquivo(e.target.files[0]);e.target.value=''};
+$('#arquivo').onchange=e=>{carregarTudo([...e.target.files]);e.target.value=''};
 document.addEventListener('dragover',e=>{e.preventDefault();$('#drop').classList.add('sobre')});
 document.addEventListener('dragleave',e=>{if(!e.relatedTarget)$('#drop').classList.remove('sobre')});
-document.addEventListener('drop',e=>{e.preventDefault();$('#drop').classList.remove('sobre');const f=[...e.dataTransfer.files];if(PAG==='pu-consolidada')adicionarDias(f);else if(f[0])carregarArquivo(f[0])});
+document.addEventListener('drop',e=>{e.preventDefault();$('#drop').classList.remove('sobre');const f=[...e.dataTransfer.files];if(PAG==='pu-consolidada')adicionarDias(f);else carregarTudo(f)});
 $('#puBusca').oninput=telaPU; $('#tmBusca').oninput=$('#tmMin').oninput=telaTME; $('#niBusca').oninput=telaNI; $('#abBusca').oninput=telaAbertura; $('#smBusca').oninput=$('#smPend').onchange=telaSem; $('#coBusca').oninput=$('#coMin').oninput=telaConsolidada;
 $('#puExp').onclick=()=>csv(COLS_PU,puLista,'pu_tecnicos.csv');
 $('#tmExp').onclick=()=>csv(COLS_TM,tmLista,'tme_tecnicos.csv');

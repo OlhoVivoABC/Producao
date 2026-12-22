@@ -186,6 +186,7 @@ button{font-family:inherit;font-size:inherit;cursor:pointer}
 .cp{width:64px;text-align:right;border:1px solid #8A8886;padding:4px 6px;font:inherit}.cp.erro{border-color:var(--mag);outline:1px solid var(--mag)}
 .cs{width:250px;max-width:100%;border:1px solid #8A8886;background:#fff;padding:4px;font:inherit}
 .btn:disabled{opacity:.5;cursor:default}
+.falta{background:#FDE6F2;border-left:4px solid var(--mag);color:#7A0044;padding:9px 12px;margin-bottom:12px;display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap}
 .bs{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:8px}
 .col .b{flex:none}.col.fixa{cursor:default}.slicer .sel{height:18px;margin-left:-4px}
 button:focus-visible,input:focus-visible,select:focus-visible,.marca:focus-visible{outline:2px solid var(--mag);outline-offset:1px}
@@ -201,13 +202,14 @@ button:focus-visible,input:focus-visible,select:focus-visible,.marca:focus-visib
   <span class="carga" id="infoCarga"></span>
   <span class="esp"></span>
   <span class="quem" id="quem"></span>
-  <button class="btn-topo" id="btnCarregar" hidden>Carregar base</button>
+  <button class="btn-topo" id="btnCarregar" hidden title="Atividades, ABERTURA DE HORÁRIO e tabela de PU: pode escolher todas juntas">Carregar bases</button>
   <button class="btn-topo" id="btnSair" hidden>Sair</button>
-  <input type="file" id="arquivo" accept=".xlsx" hidden>
+  <input type="file" id="arquivo" accept=".xlsx,.xlsm" multiple hidden>
 </header>
 
 <div class="corpo">
   <main class="conteudo" id="conteudo">
+    <div class="falta" id="falta" hidden><span id="faltaTxt"></span><button class="bt-ok" id="faltaBt">Escolher planilhas</button></div>
     <div class="vazio" id="telaVazia">
       <h2 id="vzTit">Abrindo…</h2>
       <p id="vzTxt"></p>
@@ -355,12 +357,12 @@ button:focus-visible,input:focus-visible,select:focus-visible,.marca:focus-visib
 <div class="aviso" id="aviso" role="status"></div>
 <div class="tip" id="tip"></div>
 
-<script src="firebase-app-compat.js?v=7"></script>
-<script src="firebase-auth-compat.js?v=7"></script>
-<script src="firebase-firestore-compat.js?v=7"></script>
-<script src="config.js?v=7"></script>
-<script src="base.js?v=7"></script>
-<script src="acesso.js?v=7"></script>
-<script src="painel.js?v=7"></script>
+<script src="firebase-app-compat.js?v=8"></script>
+<script src="firebase-auth-compat.js?v=8"></script>
+<script src="firebase-firestore-compat.js?v=8"></script>
+<script src="config.js?v=8"></script>
+<script src="base.js?v=8"></script>
+<script src="acesso.js?v=8"></script>
+<script src="painel.js?v=8"></script>
 </body>
 </html>
