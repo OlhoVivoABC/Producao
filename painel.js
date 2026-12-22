@@ -189,7 +189,7 @@ const NIVEIS=[['gte','Gerentes regionais','gerente','gerentes',['gte','coord','s
 function rankings(el,val,busca,mais=()=>true){
   const e=$(el); e.hidden=!APOIO.cad; if(!APOIO.cad) return;
   const sel=k=>F[k]&&F[k].size?[...F[k]].join(', '):'', q=$(busca).value.trim();
-  const L=NIVEIS.map(([k,,,,ign])=>{const R=filtrados(ign).filter(mais); return {R,l:[...grupos(k==='idt'?R:R.filter(r=>r.cad),k)].map(([v,rs])=>({v,nome:k==='idt'?rs[0].tec:v,pu:val(rs),n:nTec(rs),sup:rs[0].sup})).sort((a,b)=>b.pu-a.pu||a.nome.localeCompare(b.nome))}});
+  const L=NIVEIS.map(([k,,,,ign])=>{const R=filtrados(ign).filter(mais); return {R,l:[...grupos(k==='idt'?R:R.filter(r=>r.cad&&r[k][0]!=='('),k)].map(([v,rs])=>({v,nome:k==='idt'?rs[0].tec:v,pu:val(rs),n:nTec(rs),sup:rs[0].sup})).sort((a,b)=>b.pu-a.pu||a.nome.localeCompare(b.nome))}});
   const mx=Math.max(1e-9,...L.slice(0,3).flatMap(x=>x.l.map(y=>y.pu)));
   const rol=[...e.querySelectorAll('.rk-l')].map(x=>x.scrollTop);
   e.innerHTML=NIVEIS.map(([k,tit,um,varios],i)=>{const {R,l}=L[i], m=k==='idt'?Math.max(1e-9,...l.map(x=>x.pu)):mx, acima=k==='coord'?sel('gte'):k==='sup'?sel('coord')||sel('gte'):k==='idt'?sel('sup')||sel('coord')||sel('gte'):'', nt=nTec(R);
@@ -201,7 +201,7 @@ function rankings(el,val,busca,mais=()=>true){
     const tinha=F[k].size===1&&F[k].has(v); for(const x of NIVEIS.find(n=>n[0]===k)[4]) F[x].clear(); if(!tinha) F[k].add(v); $(busca).value=''; render()});
 }
 // quantos técnicos ficaram fora da conta por falta de cadastro
-function notaSem(el,rows){ const n=APOIO.cad&&!incluirSem?nTec(rows.filter(r=>!r.cad&&!r.nc&&passa(r))):0; $(el).hidden=!n; $(el).textContent=`${fmt(n)} ${n>1?'técnicos sem cadastro estão':'técnico sem cadastro está'} fora desta conta.${GESTOR?' Defina o supervisor deles na aba Sem cadastro para que entrem.':''}`; }
+function notaSem(el,rows){ const n=APOIO.cad&&!incluirSem?nTec(rows.filter(r=>!r.cad&&!r.nc&&passa(r))):0; $(el).hidden=!n; $(el).textContent=`${fmt(n)} ${n>1?'técnicos sem cadastro estão':'técnico sem cadastro está'} fora desta conta.${GESTOR?' Preencha a equipe deles na aba Sem cadastro para que entrem.':''}`; }
 
 /* ================= Tela 1: PU ================= */
 function porTecnico(R){
@@ -585,10 +585,14 @@ function contarSem(){
   $('#smAtSub').textContent=APOIO.pontos?`${fmt(pa)} pendentes de ${fmt(A.length)}`:''; $('#smTcSub').textContent=APOIO.cad?`${fmt(pt)} pendentes de ${fmt(T.length)}`:'';
   return [A,T];
 }
-function equipeTxt(id){const h=APOIO.manual.tec[id]; if(!h) return ['','']; if(h.fora) return ['não conta','não conta']; const c=APOIO.cad.rows.find(x=>x.sup===h.sup)||h; return [c.coord,c.gte]}
+const limpo=v=>v.trim().replace(/\s+/g,' ').toUpperCase();
+const CAMPOS_SM=[['sup','Supervisor'],['coord','Coordenador'],['gte','Gerente']];
+// grava só o que foi escrito; tudo em branco volta a ser pendente
 function definirTec(t,v){
-  const H=APOIO.manual.tec; if(!v) delete H[t.id]; else if(v==='#fora') H[t.id]={nome:t.nome,login:t.login,fora:true};
-  else {const c=APOIO.cad.rows.find(x=>x.sup===v); H[t.id]={nome:t.nome,login:t.login,sup:v,coord:c?c.coord:'',gte:c?c.gte:''}}
+  const H=APOIO.manual.tec;
+  if(v.fora) H[t.id]={nome:t.nome,login:t.login,fora:true};
+  else if(!v.sup&&!v.coord&&!v.gte) delete H[t.id];
+  else H[t.id]={nome:t.nome,login:t.login,sup:v.sup||'',coord:v.coord||'',gte:v.gte||''};
 }
 function telaSem(){
   const [A,T]=contarSem();
@@ -598,17 +602,20 @@ function telaSem(){
     if(!isFinite(n)||n<0||n>20){aviso('Digite um número entre 0 e 20, por exemplo 1,1');x.classList.add('erro');return}
     x.classList.remove('erro'); x.value=String(n).replace('.',','); APOIO.manual.pontos[a.k]={nome:a.nome,pu:n}; salvarManual()});
   const q=$('#smBusca').value.trim().toLowerCase(), so=$('#smPend').checked, L=T.filter(t=>(!so||pendTec(t))&&(!q||(t.nome+' '+t.id+' '+t.login+' '+t.cidade).toLowerCase().includes(q)));
-  const G=APOIO.cad?[...grupos([...new Map(APOIO.cad.rows.map(c=>[c.sup,c])).values()].sort((a,b)=>a.sup.localeCompare(b.sup)),'gte')]:[];
-  const op=(v,sug,vazio)=>`<option value="">${vazio}</option>${G.slice().sort((a,b)=>(b[0]===sug)-(a[0]===sug)||a[0].localeCompare(b[0])).map(([g,l])=>`<optgroup label="${esc(g)}">${l.map(c=>`<option ${c.sup===v?'selected':''}>${esc(c.sup)}</option>`).join('')}</optgroup>`).join('')}${v&&v!=='#fora'&&!G.some(g=>g[1].some(c=>c.sup===v))?`<option selected>${esc(v)}</option>`:''}<option value="#fora" ${v==='#fora'?'selected':''}>Não é técnico: não contar</option>`;
-  const val=t=>{const h=APOIO.manual.tec[t.id];return !h?'':h.fora?'#fora':h.sup};
-  $('#smLote').innerHTML=op('','','Escolha o supervisor…');
-  $('#smTcTab').innerHTML=`<thead><tr><th><input type="checkbox" id="smTodos" aria-label="Marcar todos"></th><th>Técnico</th><th>ID</th><th>Login</th><th>Cidade</th><th class="num">Ordens</th><th class="num">Concluídas</th><th>Supervisor</th><th>Coordenador</th><th>Gerente</th></tr></thead><tbody>${!APOIO.cad?'<tr><td colspan="10" class="nota">Carregue antes o cadastro da equipe, na aba Bases</td></tr>':L.map(t=>{const e=equipeTxt(t.id);return `<tr data-id="${esc(t.id)}"><td><input type="checkbox" class="mk" ${semMarcados.has(t.id)?'checked':''} aria-label="Marcar ${esc(t.nome)}"></td><td>${esc(t.nome)}</td><td>${esc(t.id)}</td><td>${esc(t.login||'–')}</td><td>${esc(t.cidade)}</td><td class="num">${fmt(t.q)}</td><td class="num">${fmt(t.c)}</td><td><select class="cs" aria-label="Supervisor de ${esc(t.nome)}">${op(val(t),t.sug,'Escolha…')}</select></td><td class="k1">${esc(e[0])}</td><td class="k2">${e[1]?esc(e[1]):t.sug?`<span class="nota">pela AT: ${esc(t.sug)}</span>`:''}</td></tr>`}).join('')||'<tr><td colspan="10" class="nota">Ninguém pendente com estes filtros</td></tr>'}</tbody>`;
-  const por=new Map(L.map(t=>[t.id,t])), marc=()=>{const n=semMarcados.size;$('#smAplicar').disabled=!n;$('#smAplicar').textContent=n?`Aplicar a ${n} ${n>1?'marcados':'marcado'}`:'Aplicar aos marcados'}; marc();
+  $('#smTcTab').innerHTML=`<thead><tr><th><input type="checkbox" id="smTodos" aria-label="Marcar todos"></th><th>Técnico</th><th>Cidade</th><th class="num">Ordens</th><th class="num">Concl.</th><th>Supervisor</th><th>Coordenador</th><th>Gerente</th><th>Não contar</th></tr></thead><tbody>${!APOIO.cad?'<tr><td colspan="9" class="nota">Carregue antes o cadastro da equipe, na aba Bases</td></tr>':L.map(t=>{const h=APOIO.manual.tec[t.id]||{};return `<tr data-id="${esc(t.id)}"><td><input type="checkbox" class="mk" ${semMarcados.has(t.id)?'checked':''} aria-label="Marcar ${esc(t.nome)}"></td><td>${esc(t.nome)}<br><span class="nota">ID ${esc(t.id)}${t.login?' · '+esc(t.login):''}</span></td><td>${esc(t.cidade)}</td><td class="num">${fmt(t.q)}</td><td class="num">${fmt(t.c)}</td>${CAMPOS_SM.map(([k,n])=>`<td><input class="ca" data-c="${k}" value="${esc(h[k]||'')}" ${h.fora?'disabled':''} maxlength="80" autocomplete="off" aria-label="${n} de ${esc(t.nome)}" placeholder="${n}"></td>`).join('')}<td style="text-align:center"><input type="checkbox" class="nc" ${h.fora?'checked':''} aria-label="Não contar ${esc(t.nome)}"></td></tr>`}).join('')||'<tr><td colspan="9" class="nota">Ninguém pendente com estes filtros</td></tr>'}</tbody>`;
+  const por=new Map(L.map(t=>[t.id,t])), marc=()=>{const n=semMarcados.size;$('#smAplicar').disabled=$('#smFora').disabled=!n;$('#smAplicar').textContent=n?`Aplicar a ${n} ${n>1?'marcados':'marcado'}`:'Aplicar aos marcados'}; marc();
   $('#smTcTab').querySelectorAll('tbody tr[data-id]').forEach(tr=>{const t=por.get(tr.dataset.id);
     tr.querySelector('.mk').onchange=e=>{e.target.checked?semMarcados.add(t.id):semMarcados.delete(t.id);marc()};
-    tr.querySelector('.cs').onchange=e=>{definirTec(t,e.target.value); const k=equipeTxt(t.id); tr.querySelector('.k1').textContent=k[0]; tr.querySelector('.k2').textContent=k[1]; salvarManual()}});
+    const cs=[...tr.querySelectorAll('.ca')], nc=tr.querySelector('.nc'), grava=()=>{definirTec(t,{fora:nc.checked,...Object.fromEntries(cs.map(c=>[c.dataset.c,limpo(c.value)]))}); salvarManual()};
+    cs.forEach(c=>c.onchange=()=>{ c.value=limpo(c.value);
+      if(c.dataset.c==='sup'&&c.value&&!cs[1].value&&!cs[2].value){const x=APOIO.cad.rows.find(r=>nomeN(r.sup)===nomeN(c.value)); if(x){cs[1].value=x.coord;cs[2].value=x.gte}} // supervisor nosso: completa o resto, que continua editável
+      grava()});
+    nc.onchange=()=>{cs.forEach(c=>{c.disabled=nc.checked}); grava()}});
   $('#smTodos').onchange=e=>{L.forEach(t=>e.target.checked?semMarcados.add(t.id):semMarcados.delete(t.id));$('#smTcTab').querySelectorAll('.mk').forEach(x=>x.checked=e.target.checked);marc()};
-  $('#smAplicar').onclick=()=>{const v=$('#smLote').value; if(!v) return aviso('Escolha o supervisor antes de aplicar'); T.filter(t=>semMarcados.has(t.id)).forEach(t=>definirTec(t,v)); semMarcados.clear(); salvarManual(); telaSem()};
+  const lote=f=>{T.filter(t=>semMarcados.has(t.id)).forEach(f); semMarcados.clear(); salvarManual(); telaSem()};
+  $('#smAplicar').onclick=()=>{const v=Object.fromEntries(CAMPOS_SM.map(([k])=>[k,limpo($('#smL_'+k).value)])); if(!v.sup&&!v.coord&&!v.gte) return aviso('Escreva pelo menos um dos três nomes antes de aplicar');
+    lote(t=>{const h=APOIO.manual.tec[t.id]||{}; definirTec(t,{sup:v.sup||h.sup,coord:v.coord||h.coord,gte:v.gte||h.gte})}); for(const [k] of CAMPOS_SM) $('#smL_'+k).value=''}; // campo em branco não apaga o que já estava
+  $('#smFora').onclick=()=>lote(t=>definirTec(t,{fora:true}));
 }
 function telaBases(){
   const q=d=>d?`${esc(d.arquivo)} · ${new Date(d.ref).toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'})}`:'Nenhum arquivo carregado', A=APOIO.pontos, C=APOIO.cad;

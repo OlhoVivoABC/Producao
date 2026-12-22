@@ -184,7 +184,7 @@ button{font-family:inherit;font-size:inherit;cursor:pointer}
 .pivo .ruim{color:var(--mag);font-weight:700}.pivo .p1 .ruim{color:#fff}
 .pm{width:14px;height:14px;line-height:11px;font-size:12px;padding:0;margin-right:7px;border:1px solid #B98BDB;background:#fff;color:var(--roxo);border-radius:2px;vertical-align:1px}
 .cp{width:64px;text-align:right;border:1px solid #8A8886;padding:4px 6px;font:inherit}.cp.erro{border-color:var(--mag);outline:1px solid var(--mag)}
-.cs{width:250px;max-width:100%;border:1px solid #8A8886;background:#fff;padding:4px;font:inherit}
+.ca{width:200px;max-width:100%;border:1px solid #8A8886;background:#fff;padding:5px 7px;font:inherit;text-transform:uppercase}.ca::placeholder{text-transform:none;color:#A19F9D}.ca:disabled{background:var(--fundo);border-color:var(--borda);color:var(--txt2)}.lnk:disabled{opacity:.5;cursor:default}
 .btn:disabled{opacity:.5;cursor:default}
 .ranks{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:8px}.ranks[hidden]{display:none}
 .rk{background:var(--card);border:1px solid var(--borda);display:flex;flex-direction:column;min-width:0}
@@ -341,9 +341,10 @@ button:focus-visible,input:focus-visible,select:focus-visible,.marca:focus-visib
     <section class="pagina" data-pag="sem-cadastro">
       <div class="grade">
         <div class="vis c12"><h3>Técnicos sem cadastro <small id="smTcSub"></small></h3>
-          <p class="nota" style="margin:0 0 8px">Têm ordem em ABC e Mogi e não estão na planilha ABERTURA DE HORÁRIO. Escolha o supervisor: coordenador e gerente vêm junto. Salva sozinho e continua valendo quando você trocar as bases. Se o técnico entrar na planilha, vale a planilha.</p>
-          <div class="ferr"><input type="search" id="smBusca" placeholder="Buscar nome, login ou cidade…" style="width:260px"><label><input type="checkbox" id="smPend" style="vertical-align:-2px"> Só pendentes</label><select id="smLote" class="cs" aria-label="Supervisor para os marcados"></select><button class="btn" id="smAplicar" disabled>Aplicar aos marcados</button></div>
-          <div class="rolagem" style="max-height:calc(100vh - 330px);min-height:260px"><table class="tab" id="smTcTab"></table></div></div>
+          <p class="nota" style="margin:0 0 8px">Têm ordem em ABC e Mogi e não estão na planilha ABERTURA DE HORÁRIO. Escreva supervisor, coordenador e gerente como quiser, inclusive de outra cidade ou empresa. Se o supervisor já for do cadastro, o resto se completa e você pode mudar. Salva sozinho ao sair do campo e continua valendo quando você trocar as bases. Se o técnico entrar na planilha, vale a planilha.</p>
+          <div class="ferr"><input type="search" id="smBusca" placeholder="Buscar nome, login ou cidade…" style="width:260px"><label><input type="checkbox" id="smPend" style="vertical-align:-2px"> Só pendentes</label></div>
+          <div class="ferr"><span>Para os marcados:</span><input class="ca" id="smL_sup" placeholder="Supervisor" aria-label="Supervisor para os marcados" maxlength="80" autocomplete="off"><input class="ca" id="smL_coord" placeholder="Coordenador" aria-label="Coordenador para os marcados" maxlength="80" autocomplete="off"><input class="ca" id="smL_gte" placeholder="Gerente" aria-label="Gerente para os marcados" maxlength="80" autocomplete="off"><button class="btn" id="smAplicar" disabled>Aplicar aos marcados</button><button class="lnk" id="smFora" disabled>Não contar os marcados</button></div>
+          <div class="rolagem" style="max-height:calc(100vh - 370px);min-height:260px"><table class="tab" id="smTcTab"></table></div></div>
         <div class="vis c12"><h3>Atividades sem pontuação de PU <small id="smAtSub"></small></h3>
           <p class="nota" style="margin:0 0 8px">Tipos de ordem de cliente que não estão na tabela de PU. Enquanto não preencher, valem 0.</p>
           <div class="rolagem" style="max-height:420px"><table class="tab" id="smAtTab" style="width:auto;min-width:min(100%,640px)"></table></div></div>
@@ -373,12 +374,12 @@ button:focus-visible,input:focus-visible,select:focus-visible,.marca:focus-visib
 <div class="aviso" id="aviso" role="status"></div>
 <div class="tip" id="tip"></div>
 
-<script src="firebase-app-compat.js?v=9"></script>
-<script src="firebase-auth-compat.js?v=9"></script>
-<script src="firebase-firestore-compat.js?v=9"></script>
-<script src="config.js?v=9"></script>
-<script src="base.js?v=9"></script>
-<script src="acesso.js?v=9"></script>
-<script src="painel.js?v=9"></script>
+<script src="firebase-app-compat.js?v=10"></script>
+<script src="firebase-auth-compat.js?v=10"></script>
+<script src="firebase-firestore-compat.js?v=10"></script>
+<script src="config.js?v=10"></script>
+<script src="base.js?v=10"></script>
+<script src="acesso.js?v=10"></script>
+<script src="painel.js?v=10"></script>
 </body>
 </html>

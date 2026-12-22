@@ -134,15 +134,15 @@ const pontos = t => APOIO.pontos ? (APOIO.pontos.map.get(ativN(t))??APOIO.manual
 const maisVotado = m => {let b='',n=0; for(const [k,q] of m) if(q>n){n=q;b=k} return b};
 // liga cada linha ao gerente, coordenador e supervisor do técnico (matrícula SAP ou nome)
 function vincular(rows){
-  const C=APOIO.cad, H=APOIO.manual.tec, id=new Map(), at=new Map(), sup=new Map(C?C.rows.map(c=>[c.sup,c]):[]), mao=new Map();
-  // preenchido à mão: coordenador e gerente vêm do supervisor no cadastro atual
-  for(const k in H) if(!H[k].fora){const s=sup.get(H[k].sup)||H[k]; mao.set(k,{nome:H[k].nome,sup:H[k].sup,coord:s.coord,gte:s.gte,status:'',prod:'',manual:true})}
+  const C=APOIO.cad, H=APOIO.manual.tec, id=new Map(), at=new Map(), mao=new Map();
+  // preenchido à mão: vale exatamente o que o gestor escreveu
+  for(const k in H) if(!H[k].fora){const s=H[k], v='(não informado)'; mao.set(k,{nome:s.nome,sup:s.sup||v,coord:s.coord||v,gte:s.gte||v,status:'',prod:'',manual:true})}
   if(C) for(const r of rows) if(!r.fila&&!id.has(r.idt)){const c=(r.login&&C.mat.get(r.login.toUpperCase()))||C.nome.get(nomeN(r.tec)); if(c) id.set(r.idt,c)}
   for(const r of rows){
     const c=r.fila?null:id.get(r.idt)||mao.get(r.idt); r.nc=!r.fila&&!id.has(r.idt)&&!!H[r.idt]?.fora; const v=r.fila?'(na fila)':'(sem cadastro)';
     r.cad=c||null; r.gte=c?c.gte:v; r.coord=c?c.coord:v; r.sup=c?c.sup:v;
     r.pts = r.w!==undefined ? r.c*(r.tipo?pontos(r.tipo):1) : r.st==='Concluída'&&!r.interna ? pontos(r.tipo) : 0;
-    if(c&&!r.interna&&(r.ger==='ABC'||r.ger==='Mogi')){const k=r.cidade+'|'+r.at; let m=at.get(k); if(!m)at.set(k,m=new Map()); m.set(c.gte,(m.get(c.gte)||0)+1)}
+    if(c&&!c.manual&&!r.interna&&(r.ger==='ABC'||r.ger==='Mogi')){const k=r.cidade+'|'+r.at; let m=at.get(k); if(!m)at.set(k,m=new Map()); m.set(c.gte,(m.get(c.gte)||0)+1)}
   }
   // ordem na fila ou de técnico fora do cadastro: vale o gerente que atende aquela AT
   if(C) for(const r of rows) if(!r.cad&&!r.interna){const m=at.get(r.cidade+'|'+r.at); if(m) r.gte=maisVotado(m)}
