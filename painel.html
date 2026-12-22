@@ -278,6 +278,24 @@ button:focus-visible,input:focus-visible,select:focus-visible,.marca:focus-visib
           </div>
         </div>
       </section>
+
+      <section class="pagina" data-pag="pu-consolidada">
+        <div class="ferr" id="coAcoes" hidden><button class="btn" id="coAdd">Adicionar dias (.xlsx)</button><button class="btn" id="coAtual">Adicionar a base do dia</button><span class="nota">Um dia que já existe é substituído. Prefira a base tirada no fim do dia.</span><input type="file" id="coArq" accept=".xlsx" multiple hidden></div>
+        <div class="vazio" id="coVazio"><h2>Nenhum dia adicionado</h2><p id="coVzTxt" style="margin:0"></p></div>
+        <div id="coCorpo" hidden>
+        <div class="kpis" id="coKpis"></div>
+        <div class="grade">
+          <div class="vis c7"><h3>PU por dia <small>até 31 dias · clique para filtrar</small></h3><div class="colunas" id="coDia"></div><div class="eixo" id="coDiaX"></div></div>
+          <div class="vis c5"><h3>Técnicos por PU média <small>clique para filtrar os técnicos</small></h3><div class="colunas" id="coFaixa"></div><div class="eixo" id="coFaixaX"></div></div>
+          <div class="vis c6"><h3>ES ▸ Cidade ▸ AT <small>clique no ▸ para abrir</small></h3><div class="rolagem" style="max-height:300px"><table class="tab" id="coMat"></table></div></div>
+          <div class="vis c6"><h3>Dias adicionados <small>sem os filtros</small></h3><div class="rolagem" style="max-height:300px"><table class="tab" id="coDias"></table></div></div>
+          <div class="vis c12">
+            <h3>Técnicos <small id="coSub"></small></h3>
+            <div class="ferr"><input type="search" id="coBusca" placeholder="Buscar técnico…" style="width:300px"><label>Mínimo de dias <input type="number" id="coMin" value="1" min="1" max="99" style="width:64px"></label><button class="btn" id="coExp">Exportar técnicos</button><button class="btn" id="coExpDia">Exportar dia a dia</button></div>
+            <div class="rolagem" style="max-height:560px"><table class="tab" id="coTab"></table></div>
+          </div>
+        </div></div>
+      </section>
     </div>
 
     <section class="pagina" data-pag="acessos">
@@ -295,17 +313,18 @@ button:focus-visible,input:focus-visible,select:focus-visible,.marca:focus-visib
   <button data-pag="tme">TME</button>
   <button data-pag="nao-iniciadas">Não iniciadas</button>
   <button data-pag="abertura">Abertura de horário</button>
+  <button data-pag="pu-consolidada">PU Consolidada</button>
   <button data-pag="acessos" hidden>Acessos<span class="nbad" id="acN" hidden></span></button>
 </nav>
 <div class="aviso" id="aviso" role="status"></div>
 <div class="tip" id="tip"></div>
 
-<script src="firebase-app-compat.js?v=3"></script>
-<script src="firebase-auth-compat.js?v=3"></script>
-<script src="firebase-firestore-compat.js?v=3"></script>
-<script src="config.js?v=3"></script>
-<script src="base.js?v=3"></script>
-<script src="acesso.js?v=3"></script>
-<script src="painel.js?v=3"></script>
+<script src="firebase-app-compat.js?v=4"></script>
+<script src="firebase-auth-compat.js?v=4"></script>
+<script src="firebase-firestore-compat.js?v=4"></script>
+<script src="config.js?v=4"></script>
+<script src="base.js?v=4"></script>
+<script src="acesso.js?v=4"></script>
+<script src="painel.js?v=4"></script>
 </body>
 </html>

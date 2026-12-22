@@ -76,14 +76,14 @@ async function lerXlsx(file, andamento){
 /* ---------- formato compacto: uma lista de valores distintos por coluna ---------- */
 async function gz(txt){ return new Uint8Array(await new Response(new Blob([txt]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer()); }
 async function ungz(u8){ return new Response(new Blob([u8]).stream().pipeThrough(new DecompressionStream('gzip'))).text(); }
-async function compactar(rows){
+async function compactar(rows, campos=Object.keys(COLS)){
   const o={v:VERSAO_BASE,n:rows.length,c:{}};
-  for(const k in COLS){const m=new Map(), i=rows.map(r=>{let x=m.get(r[k]); if(x===undefined){x=m.size;m.set(r[k],x)} return x}); o.c[k]={d:[...m.keys()],i}}
+  for(const k of campos){const m=new Map(), i=rows.map(r=>{let x=m.get(r[k]); if(x===undefined){x=m.size;m.set(r[k],x)} return x}); o.c[k]={d:[...m.keys()],i}}
   return gz(JSON.stringify(o));
 }
-async function descompactar(u8){
+async function descompactar(u8, campos=Object.keys(COLS)){
   const o=JSON.parse(await ungz(u8)), rows=new Array(o.n);
-  for(let j=0;j<o.n;j++){const r={}; for(const k in COLS){const c=o.c[k]; r[k]=c?c.d[c.i[j]]:''} rows[j]=r}
+  for(let j=0;j<o.n;j++){const r={}; for(const k of campos){const c=o.c[k]; r[k]=c?c.d[c.i[j]]:''} rows[j]=r}
   return rows;
 }
 
@@ -121,6 +121,25 @@ function situacaoTec(os){
   if(os.some(r=>r.st==='Não Concluída')) return 'Só não concluída';
   if(os.every(r=>r.st==='Cancelada')) return 'Todas canceladas';
   return 'Não iniciou';
+}
+/* PU Consolidada: cada dia guarda só o resumo por técnico, região e natureza (não as ordens) */
+const CAMPOS_DIA = ['idt','tec','es','cidade','at','nat','c','n','min'];
+function resumoPorDia(rows){ // linhas já derivadas -> Map('aaaa-mm-dd' -> linhas resumidas)
+  const dias=new Map();
+  for(const r of rows){
+    if(r.interna||(r.st!=='Concluída'&&r.st!=='Não Concluída')) continue;
+    const d=dataHora(r.dia); if(!d) continue;
+    const dia=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+    if(!dias.has(dia)) dias.set(dia,new Map());
+    const m=dias.get(dia), k=[r.idt,r.es,r.cidade,r.at,r.nat].join('|'); let x=m.get(k);
+    if(!x) m.set(k,x={idt:r.idt,tec:r.tec,es:r.es,cidade:r.cidade,at:r.at,nat:r.nat,c:0,n:0,min:0});
+    if(r.st==='Concluída'){x.c++; x.min+=r.dmin||0} else x.n++;
+  }
+  return new Map([...dias].map(([d,m])=>[d,[...m.values()]]));
+}
+function derivarDia(rows, dia){
+  for(const r of rows){const g=GERENCIAS[semAcento(r.cidade)]; r.ger=g?g[0]:'Demais'; r.reg=g?g[1]:''; r.dia=dia; r.w=r.c+r.n}
+  return rows;
 }
 function tecnicosDoDia(rows){
   const m=new Map();

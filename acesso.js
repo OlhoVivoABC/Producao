@@ -69,11 +69,28 @@ const Acesso = {
     // só aponta para a base nova depois que ela subiu inteira; a antiga sai em seguida
     await db.collection('painel').doc('atual').set({...meta,id,partes});
     if(ant.exists) for(let i=0;i<ant.data().partes;i++) await col(ant.data().id).doc(String(i)).delete().catch(()=>{});
+  },
+
+  /* ---------- PU Consolidada: um documento por dia em painel/pu_aaaa-mm-dd ---------- */
+  observarDias(cb,err){
+    if(MODO==='local'){ this._dias=()=>idb('dias').then(cb).catch(()=>cb([])); return this._dias(); }
+    const id=firebase.firestore.FieldPath.documentId();
+    return db.collection('painel').where(id,'>=','pu_').where(id,'<','pu_~').onSnapshot(s=>cb(s.docs.map(d=>{const x=d.data();return {...x,bytes:x.b.toUint8Array(),b:null}})),err);
+  },
+  async gravarDia(meta,bytes){
+    if(bytes.length>950000) throw new Error('O resumo deste dia ficou grande demais para o banco');
+    if(MODO==='local'){ await idb('put',{...meta,bytes},'pu_'+meta.dia); return this._dias&&this._dias(); }
+    await db.collection('painel').doc('pu_'+meta.dia).set({...meta,b:firebase.firestore.Blob.fromUint8Array(bytes)});
+  },
+  async excluirDia(dia){
+    if(MODO==='local'){ await idb('del',null,'pu_'+dia); return this._dias&&this._dias(); }
+    await db.collection('painel').doc('pu_'+dia).delete();
   }
 };
-function idb(op,val){ return new Promise((ok,er)=>{ const q=indexedDB.open('atividades_dia',1);
+function idb(op,val,chave='atual'){ return new Promise((ok,er)=>{ const q=indexedDB.open('atividades_dia',1);
   q.onupgradeneeded=()=>q.result.createObjectStore('b'); q.onerror=()=>er(q.error);
-  q.onsuccess=()=>{const t=q.result.transaction('b',op==='get'?'readonly':'readwrite').objectStore('b'), r=op==='get'?t.get('atual'):t.put(val,'atual'); r.onsuccess=()=>ok(r.result); r.onerror=()=>er(r.error)}; }); }
+  q.onsuccess=()=>{const t=q.result.transaction('b',op==='get'||op==='dias'?'readonly':'readwrite').objectStore('b'),
+    r=op==='get'?t.get(chave):op==='dias'?t.getAll(IDBKeyRange.bound('pu_','pu_~')):op==='del'?t.delete(chave):t.put(val,chave); r.onsuccess=()=>ok(r.result); r.onerror=()=>er(r.error)}; }); }
 
 function erroPt(e){
   return ({'auth/invalid-email':'E-mail inválido.','auth/email-already-in-use':'Este e-mail já tem cadastro. Use "Entrar".','auth/weak-password':'A senha precisa ter pelo menos 6 caracteres.',

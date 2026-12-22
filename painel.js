@@ -4,6 +4,8 @@
    TME = média da coluna Duração das ordens concluídas
    Não iniciadas = Status "Não Iniciada"
    Abertura de horário = técnicos com ordem de cliente no dia e nenhuma concluída até a hora da base
+   PU Consolidada = soma das concluídas ÷ dias trabalhados de cada técnico, nos dias adicionados na tela
+         (dia trabalhado = dia com pelo menos uma ordem concluída ou não concluída)
    Ordem de cliente = linha com PON. Refeição, reunião, obra etc. são atividades internas. */
 const LIMITE_TME = 120; // minutos: acima disso aparece em magenta
 const FAIXAS_TME = [['< 30min',0,30],['30–60min',30,60],['1h–1h30',60,90],['1h30–2h',90,120],['2h–3h',120,180],['3h–4h',180,240],['> 4h',240,1e9]];
@@ -16,13 +18,16 @@ const PF = { // filtros que vêm do clique nos visuais, um conjunto por tela
   pu:{qtd:'Concluídas por técnico',ctx:'Não concluída por',mot:'Motivo'},
   tme:{faixa:'Tempo de execução',hora:'Hora de início'},
   'nao-iniciadas':{janela:'Janela',bkt:'Bucket'},
-  abertura:{sit:'Situação',bktT:'Bucket'} };
+  abertura:{sit:'Situação',bktT:'Bucket'},
+  'pu-consolidada':{dia:'Dia',fpu:'PU média'} };
+const SL_FORA={'pu-consolidada':['tipo','seg','rede']}; // filtros que não existem no resumo diário
 const F={}; for(const k in SL)F[k]=new Set();
 const P={}; for(const p in PF){P[p]={};for(const k in PF[p])P[p][k]=new Set()}
 let internas=false, tmStatus='c', semOrdem=false, TEC=new Map();
 const GER={v:'',reg:''}; // Gerência e, dentro do ABC, Norte ou Sul
 const abertos=new Set(['#puMotREAGENDAMENTO','#niNatReparo','#niNatInstalação']);
-const ordem={pu:{c:'c',d:-1},tm:{c:'tme',d:-1},ni:{c:'idade',d:-1},ab:{c:'v',d:-1}};
+const ordem={pu:{c:'c',d:-1},tm:{c:'tme',d:-1},ni:{c:'idade',d:-1},ab:{c:'v',d:-1},co:{c:'pu',d:-1}};
+let HIST=[], DIAS=[], periodo=''; // histórico da PU Consolidada
 
 /* ================= Utilidades ================= */
 const $=s=>document.querySelector(s);
@@ -31,7 +36,7 @@ const fx=(n,c=1)=>n!==null&&isFinite(n)?n.toLocaleString('pt-BR',{minimumFractio
 const pct=(a,b)=>b?fx(a/b*100)+'%':'–';
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 function aviso(t,fica){const a=$('#aviso');a.textContent=t;a.style.display='block';clearTimeout(aviso.t);if(!fica)aviso.t=setTimeout(()=>a.style.display='none',3500)}
-function contar(rows,campo){const m=new Map();for(const r of rows)m.set(r[campo],(m.get(r[campo])||0)+1);return [...m].sort((a,b)=>b[1]-a[1])}
+function contar(rows,campo){const m=new Map();for(const r of rows)m.set(r[campo],(m.get(r[campo])||0)+(r.w??1));return [...m].sort((a,b)=>b[1]-a[1])}
 function grupos(rows,campo){const m=new Map();for(const r of rows){let g=m.get(r[campo]);if(!g)m.set(r[campo],g=[]);g.push(r)}return m}
 const conc=r=>r.st==='Concluída', nconc=r=>r.st==='Não Concluída';
 
@@ -40,10 +45,11 @@ const daTela={
   pu:r=>!r.interna&&(conc(r)||nconc(r)),
   tme:r=>(internas||!r.interna)&&(conc(r)||(tmStatus==='cn'&&nconc(r)))&&isFinite(r.dmin),
   'nao-iniciadas':r=>(internas||!r.interna)&&r.st==='Não Iniciada',
-  abertura:r=>!r.fila&&(semOrdem||!r.interna) };
+  abertura:r=>!r.fila&&(semOrdem||!r.interna),
+  'pu-consolidada':r=>noPeriodo(r.dia) };
 const naGer=r=>!GER.v||((GER.v==='nossos'?r.ger==='ABC'||r.ger==='Mogi':r.ger===GER.v)&&(GER.v!=='ABC'||!GER.reg||r.reg===GER.reg));
-function passa(r,ign){ if(!naGer(r)) return false; for(const k in SL) if(k!==ign&&F[k].size&&!F[k].has(r[k])) return false; return true }
-const filtrados=ign=>BASE.filter(r=>daTela[PAG](r)&&passa(r,ign));
+function passa(r,ign){ if(!naGer(r)) return false; for(const k in SL) if(k!==ign&&!(SL_FORA[PAG]||[]).includes(k)&&F[k].size&&!F[k].has(r[k])) return false; return true }
+const filtrados=ign=>(PAG==='pu-consolidada'?HIST:BASE).filter(r=>daTela[PAG](r)&&passa(r,ign));
 const alterna=(s,v)=>{s.has(v)?s.delete(v):s.add(v);render()};
 
 /* ================= Segmentações ================= */
@@ -64,11 +70,13 @@ function montarSlicers(){
   s.appendChild(ts); ts.querySelector('select').onchange=e=>{tmStatus=e.target.value;render()};
   const t=document.createElement('label'); t.className='toggle'; t.id='tgInt'; t.innerHTML='<input type="checkbox" id="chkInt"><span>Incluir atividades internas</span>';
   s.appendChild(t); t.querySelector('input').onchange=e=>{internas=e.target.checked;render()};
+  const pe=document.createElement('div'); pe.className='slicer'; pe.id='slPer'; pe.innerHTML='<label for="selPer">Período</label><select id="selPer" class="sel"></select>'; s.insertBefore(pe,s.firstChild);
+  pe.querySelector('select').onchange=e=>{periodo=e.target.value;P['pu-consolidada'].dia.clear();render()}; opcoesPeriodo();
   const so=document.createElement('label'); so.className='toggle'; so.id='tgSem'; so.innerHTML='<input type="checkbox" id="chkSem"><span>Incluir técnicos sem ordem</span>';
   s.appendChild(so); so.querySelector('input').onchange=e=>{semOrdem=e.target.checked;render()};
   $('#chkInt').checked=internas; $('#selSt').value=tmStatus; $('#chkSem').checked=semOrdem;
   const l=document.createElement('button'); l.className='limpar'; l.textContent='Limpar filtros';
-  l.onclick=()=>{for(const k in F)F[k].clear();for(const p in P)for(const k in P[p])P[p][k].clear();internas=semOrdem=false;GER.v=GER.reg='';$('#selGer').value=$('#selReg').value='';$('#chkSem').checked=false;tmStatus='c';$('#chkInt').checked=false;$('#selSt').value='c';render()};
+  l.onclick=()=>{for(const k in F)F[k].clear();for(const p in P)for(const k in P[p])P[p][k].clear();internas=semOrdem=false;periodo=$('#selPer').value='';GER.v=GER.reg='';$('#selGer').value=$('#selReg').value='';$('#chkSem').checked=false;tmStatus='c';$('#chkInt').checked=false;$('#selSt').value='c';render()};
   s.appendChild(l);
 }
 function abrirPop(d,k){
@@ -88,10 +96,11 @@ function desenharPop(p,k,busca){
   p.querySelector('[data-a=nenhum]').onclick=()=>{F[k].clear();render(true);desenharPop(p,k,busca)};
 }
 document.addEventListener('click',()=>document.querySelectorAll('.pop.aberto').forEach(p=>p.classList.remove('aberto')));
-const rotFiltro=(k,v)=>k==='faixa'?FAIXAS_TME[v][0]:k==='hora'?rotHora(v):k==='qtd'?(v==='8'?'8 ou mais':v):v;
+const rotFiltro=(k,v)=>k==='dia'?diaCurto(v):k==='fpu'?FAIXAS_PU[v][0]:k==='faixa'?FAIXAS_TME[v][0]:k==='hora'?rotHora(v):k==='qtd'?(v==='8'?'8 ou mais':v):v;
 function atualizarSlicers(){
   document.querySelectorAll('.slicer[data-k]').forEach(d=>{const s=F[d.dataset.k];d.querySelector('.valor span').textContent=s.size===0?'Tudo':s.size===1?[...s][0]:`${s.size} selecionados`});
-  $('#slSt').hidden=PAG!=='tme'; $('#tgInt').hidden=PAG==='pu'||PAG==='abertura'; $('#tgSem').hidden=PAG!=='abertura'; $('#slReg').hidden=GER.v!=='ABC';
+  $('#slSt').hidden=PAG!=='tme'; $('#tgInt').hidden=!['tme','nao-iniciadas'].includes(PAG); $('#slPer').hidden=PAG!=='pu-consolidada';
+  document.querySelectorAll('.slicer[data-k]').forEach(d=>d.hidden=(SL_FORA[PAG]||[]).includes(d.dataset.k)); $('#tgSem').hidden=PAG!=='abertura'; $('#slReg').hidden=GER.v!=='ABC';
   $('#chips').innerHTML=Object.keys(PF[PAG]).filter(k=>P[PAG][k].size).map(k=>`<span class="chip">${PF[PAG][k]}: ${esc([...P[PAG][k]].sort().map(v=>rotFiltro(k,v)).join(', '))} <button data-k="${k}" aria-label="Remover filtro">×</button></span>`).join('');
   $('#chips').querySelectorAll('button').forEach(b=>b.onclick=()=>{P[PAG][b.dataset.k].clear();render()});
 }
@@ -278,6 +287,90 @@ function telaAbertura(){
   tabela('#abTab',COLS_AB,abLista,ordem.ab,subOs,telaAbertura);
 }
 
+/* ================= Tela 5: PU Consolidada ================= */
+const FAIXAS_PU=[['0',0,1e-9],['até 1',1e-9,1.0001],['1 a 2',1.0001,2.0001],['2 a 3',2.0001,3.0001],['3 a 4',3.0001,4.0001],['4 a 5',4.0001,5.0001],['5 a 6',5.0001,6.0001],['> 6',6.0001,1e9]];
+const SEMANA=['dom','seg','ter','qua','qui','sex','sáb'];
+const dData=d=>new Date(+d.slice(0,4),d.slice(5,7)-1,+d.slice(8)), diaCurto=d=>d.slice(8)+'/'+d.slice(5,7), diaLongo=d=>`${diaCurto(d)}/${d.slice(0,4)} (${SEMANA[dData(d).getDay()]})`;
+function noPeriodo(d){
+  if(!periodo) return true; if(periodo.length===7) return d.startsWith(periodo);
+  const u=DIAS.length?DIAS[DIAS.length-1].dia:d; return (dData(u)-dData(d))/864e5 < +periodo-0.5;
+}
+function opcoesPeriodo(){
+  const s=$('#selPer'); if(!s) return; const M=['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
+  const ms=[...new Set(DIAS.map(d=>d.dia.slice(0,7)))].reverse(); if(periodo.length===7&&!ms.includes(periodo)) periodo='';
+  s.innerHTML='<option value="">Todos os dias</option><option value="7">Últimos 7 dias</option><option value="15">Últimos 15 dias</option><option value="30">Últimos 30 dias</option>'+ms.map(m=>`<option value="${m}">${M[m.slice(5)-1]} de ${m.slice(0,4)}</option>`).join(''); s.value=periodo;
+}
+const soma=(rs,k)=>rs.reduce((s,r)=>s+r[k],0), tecDias=rs=>new Set(rs.map(r=>r.idt+'|'+r.dia)).size;
+const parcial=d=>{const r=new Date(d.ref), x=dData(d.dia); return r.toDateString()===x.toDateString()&&r.getHours()<20};
+let coLista=[];
+const COLS_CO=[['nome','Técnico'],['id','ID'],['ger','Gerência'],['es','ES'],['cidade','Cidade'],['dias','Dias trabalhados',1,fmt],['c','Concluídas',1,fmt],['n','Não concluídas',1,v=>v?fmt(v):''],['pu','PU média',1,v=>`<b>${fx(v,2)}</b>`],['mel','Melhor dia',1,fmt],['pior','Pior dia',1,fmt],['ef','% concluído',1,v=>fx(v*100,0)+'%',null,r=>fx(r.ef*100,0)+'%'],['tme','TME',1,hhmm,null,r=>hhmm(r.tme)]];
+function consolidar(R){
+  return [...grupos(R,'idt')].map(([id,rs])=>{
+    const ds=[...grupos(rs,'dia')].sort((a,b)=>a[0].localeCompare(b[0])).map(([dia,x])=>({dia,c:soma(x,'c'),n:soma(x,'n'),min:soma(x,'min'),cid:contar(x,'cidade').map(q=>q[0]).join(', ')}));
+    const c=soma(ds,'c'), n=soma(ds,'n'), g=contar(rs,'ger')[0][0], rg=rs.find(r=>r.ger===g).reg;
+    return {id,ds,nome:rs[rs.length-1].tec,ger:g+(rg?' '+rg:''),es:contar(rs,'es')[0][0],cidade:contar(rs,'cidade')[0][0],dias:ds.length,c,n,pu:c/ds.length,mel:Math.max(...ds.map(d=>d.c)),pior:Math.min(...ds.map(d=>d.c)),ef:c/(c+n),tme:c?soma(ds,'min')/c:NaN};
+  });
+}
+const faixaPu=t=>String(FAIXAS_PU.findIndex(f=>t.pu>=f[1]&&t.pu<f[2]));
+const subDias=t=>`<table class="tab sub" style="width:auto"><thead><tr><th>Dia</th><th class="num">Concluídas</th><th class="num">Não concluídas</th><th class="num">Diferença para a média</th><th class="num">TME</th><th>Cidades</th></tr></thead><tbody>${t.ds.map(d=>`<tr><td>${diaLongo(d.dia)}</td><td class="num"><b>${d.c}</b></td><td class="num">${d.n||''}</td><td class="num ${d.c<t.pu?'alerta':''}">${d.c-t.pu>0?'+':''}${fx(d.c-t.pu,2)}</td><td class="num">${d.c?hhmm(d.min/d.c):'–'}</td><td>${esc(d.cid)}</td></tr>`).join('')}</tbody></table>`;
+function telaConsolidada(){
+  $('#coVazio').hidden=!!DIAS.length; $('#coCorpo').hidden=!DIAS.length; $('#slicers').hidden=!DIAS.length; $('#coAcoes').hidden=!GESTOR; $('#coAtual').hidden=!BASE.length;
+  if(!DIAS.length) return;
+  const p=P['pu-consolidada'], B=filtrados(), R=p.dia.size?B.filter(r=>p.dia.has(r.dia)):B, T=consolidar(R), td=tecDias(R), c=soma(R,'c'), n=soma(R,'n'), nd=new Set(R.map(r=>r.dia)).size;
+  kpis('#coKpis',[
+    ['PU média',fx(td?c/td:NaN,2),'concluídas por técnico, por dia trabalhado'],
+    ['Ordens concluídas',fmt(c),`de ${fmt(c+n)} visitas`],
+    ['Técnicos',fmt(T.length),'com pelo menos um dia trabalhado'],
+    ['Dias no período',fmt(nd),`${fmt(DIAS.length)} adicionados no total`],
+    ['Dias por técnico',fx(T.length?td/T.length:NaN,1),'média de dias trabalhados'],
+    ['Não concluídas',fmt(n),pct(n,c+n)+' das visitas',true]]);
+  const pd=[...grupos(B,'dia')].sort((a,b)=>a[0].localeCompare(b[0])).slice(-31);
+  colunas('#coDia',pd.map(([d,rs])=>{const v=soma(rs,'c')/tecDias(rs);return [d,diaCurto(d),v,fx(v,2),`${diaLongo(d)}: ${fmt(soma(rs,'c'))} concluídas por ${fmt(nTec(rs))} técnicos`]}),p.dia);
+  const f=FAIXAS_PU.map(()=>0); T.forEach(t=>f[faixaPu(t)]++);
+  colunas('#coFaixa',f.map((q,i)=>[String(i),FAIXAS_PU[i][0],q,fmt(q),`${fmt(q)} técnicos (${pct(q,T.length)})`,i===0]),p.fpu);
+  matriz('#coMat',R,[['PU média',rs=>{const v=soma(rs,'c')/tecDias(rs);return [v,fx(v,2)]}],['Concluídas',rs=>[0,fmt(soma(rs,'c'))]],['Técnicos',rs=>[0,fmt(nTec(rs))]],['% não concluído',rs=>[0,pct(soma(rs,'n'),soma(rs,'w'))]]]);
+  $('#coDias').innerHTML=`<thead><tr><th>Dia</th><th>Hora da base</th><th class="num">Técnicos</th><th class="num">Concluídas</th><th class="num">PU</th><th></th></tr></thead><tbody>${DIAS.slice().reverse().map(d=>`<tr><td>${diaLongo(d.dia)}</td><td>${new Date(d.ref).toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'})}${parcial(d)?' <span class="tag cab" title="Base tirada antes das 20h do próprio dia: a produção pode estar incompleta">parcial</span>':''}</td><td class="num">${fmt(d.tecnicos)}</td><td class="num">${fmt(d.concluidas)}</td><td class="num">${fx(d.concluidas/d.tecnicos,2)}</td><td>${GESTOR?`<button class="lnk" data-del="${d.dia}">Remover</button>`:''}</td></tr>`).join('')}</tbody>`;
+  $('#coDias').querySelectorAll('[data-del]').forEach(b=>b.onclick=async()=>{const d=b.dataset.del; if(!confirm(`Remover ${diaLongo(d)} do histórico? Para voltar, será preciso adicionar a planilha desse dia de novo.`)) return; try{await Acesso.excluirDia(d);aviso('Dia removido')}catch(e){aviso(erroPt(e))}});
+  const q=$('#coBusca').value.trim().toLowerCase(), mn=Math.max(1,+$('#coMin').value||1);
+  coLista=ordenar(T.filter(t=>t.dias>=mn&&(!p.fpu.size||p.fpu.has(faixaPu(t)))&&(!q||(t.nome+' '+t.id).toLowerCase().includes(q))),ordem.co);
+  $('#coSub').textContent=`${fmt(coLista.length)} técnicos${nMais(coLista.length)} · clique para ver o dia a dia`;
+  tabela('#coTab',COLS_CO,coLista,ordem.co,subDias,telaConsolidada);
+}
+const lidos=new Map(); let vendoDias=false;
+function abrirDias(){
+  if(vendoDias) return; vendoDias=true; $('#coVzTxt').textContent='Abrindo o histórico…';
+  Acesso.observarDias(async ds=>{
+    try{
+      const novo=[]; for(const d of ds){const k=d.dia+'|'+d.ref+'|'+d.bytes.length; if(!lidos.has(k)) lidos.set(k,derivarDia(await descompactar(d.bytes,CAMPOS_DIA),d.dia)); novo.push([d,lidos.get(k)])}
+      novo.sort((a,b)=>a[0].dia.localeCompare(b[0].dia)); DIAS=novo.map(x=>x[0]); HIST=novo.flatMap(x=>x[1]);
+      P['pu-consolidada'].dia.forEach(d=>{if(!DIAS.some(x=>x.dia===d))P['pu-consolidada'].dia.delete(d)});
+      $('#coVzTxt').textContent=GESTOR?'Adicione a planilha de atividades de cada dia. Pode escolher várias de uma vez.':'O gestor ainda não adicionou nenhum dia.'; opcoesPeriodo(); if(PAG==='pu-consolidada') render();
+    }catch(e){aviso(erroPt(e))}
+  },e=>{$('#coVzTxt').textContent=erroPt(e)});
+}
+async function guardarDias(rows,ref,arquivo){ // rows já derivadas; devolve os dias gravados
+  const feitos=[];
+  for(const [dia,l] of resumoPorDia(rows)){
+    const bytes=await compactar(l,CAMPOS_DIA);
+    await Acesso.gravarDia({dia,ref,arquivo,tecnicos:nTec(l),concluidas:soma(l,'c')},bytes); feitos.push(dia);
+  }
+  if(!feitos.length) throw new Error('nenhuma ordem de cliente concluída ou não concluída');
+  return feitos;
+}
+async function adicionarDias(files){
+  if(!GESTOR||enviando||!files.length) return; enviando=true; const ok=[], erro=[];
+  document.querySelectorAll('#coAcoes button').forEach(b=>b.disabled=true);
+  for(let i=0;i<files.length;i++){
+    const f=files[i], q=files.length>1?`Arquivo ${i+1} de ${files.length}: `:'';
+    try{ if(!/\.xlsx$/i.test(f.name)) throw new Error('não é .xlsx');
+      const {rows,ref}=await lerXlsx(f,n=>aviso(`${q}lendo ${fmt(n)} linhas`,true)); aviso(q+'gravando…',true); ok.push(...await guardarDias(derivar(rows,ref),ref,f.name));
+    }catch(e){erro.push(f.name+': '+erroPt(e))}
+  }
+  document.querySelectorAll('#coAcoes button').forEach(b=>b.disabled=false); enviando=false;
+  const n=new Set(ok).size; aviso((n?`${n} ${n>1?'dias adicionados':'dia adicionado'} (${[...new Set(ok)].sort().map(diaCurto).join(', ')}). `:'')+(erro.length?'Não entrou: '+erro.join('; '):''),!!erro.length);
+  if(erro.length) setTimeout(()=>$('#aviso').style.display='none',12000);
+}
+
 /* ================= Acessos (gestor) ================= */
 let USUARIOS=[];
 function telaAcessos(){
@@ -290,16 +383,18 @@ function telaAcessos(){
 }
 
 /* ================= Montagem ================= */
-const TELAS={pu:telaPU,tme:telaTME,'nao-iniciadas':telaNI,abertura:telaAbertura};
+const TELAS={pu:telaPU,tme:telaTME,'nao-iniciadas':telaNI,abertura:telaAbertura,'pu-consolidada':telaConsolidada};
+const semBase=()=>PAG==='pu-consolidada'; // tela que não depende da base do dia
 function render(manterPop){
-  if(!BASE.length||!TELAS[PAG]) return; atualizarSlicers(); TELAS[PAG]();
+  if((!BASE.length&&!semBase())||!TELAS[PAG]) return; $('#slicers').hidden=false; atualizarSlicers(); TELAS[PAG]();
   if(!manterPop) document.querySelectorAll('.pop.aberto').forEach(p=>p.classList.remove('aberto'));
 }
 let GESTOR=false;
 function abrirPag(p){
   if(!(p in TELAS)&&!(p==='acessos'&&GESTOR&&MODO==='nuvem')) p='pu'; PAG=p;
   document.querySelectorAll('#abas button,.pagina').forEach(x=>x.classList.toggle('ativa',x.dataset.pag===p));
-  $('#painel').hidden=p==='acessos'||!BASE.length; $('#telaVazia').hidden=p==='acessos'||!!BASE.length; render();
+  if(p==='pu-consolidada') abrirDias();
+  const tem=BASE.length||semBase(); $('#painel').hidden=p==='acessos'||!tem; $('#telaVazia').hidden=p==='acessos'||!!tem; render();
 }
 $('#abas').querySelectorAll('button').forEach(b=>b.onclick=()=>{history.replaceState(null,'','#'+b.dataset.pag);abrirPag(b.dataset.pag)});
 addEventListener('hashchange',()=>abrirPag(location.hash.slice(1)));
@@ -340,12 +435,16 @@ $('#btnSair').onclick=()=>Acesso.sair();
 $('#arquivo').onchange=e=>{if(e.target.files[0])carregarArquivo(e.target.files[0]);e.target.value=''};
 document.addEventListener('dragover',e=>{e.preventDefault();$('#drop').classList.add('sobre')});
 document.addEventListener('dragleave',e=>{if(!e.relatedTarget)$('#drop').classList.remove('sobre')});
-document.addEventListener('drop',e=>{e.preventDefault();$('#drop').classList.remove('sobre');const f=e.dataTransfer.files[0];if(f)carregarArquivo(f)});
-$('#puBusca').oninput=telaPU; $('#tmBusca').oninput=$('#tmMin').oninput=telaTME; $('#niBusca').oninput=telaNI; $('#abBusca').oninput=telaAbertura;
+document.addEventListener('drop',e=>{e.preventDefault();$('#drop').classList.remove('sobre');const f=[...e.dataTransfer.files];if(PAG==='pu-consolidada')adicionarDias(f);else if(f[0])carregarArquivo(f[0])});
+$('#puBusca').oninput=telaPU; $('#tmBusca').oninput=$('#tmMin').oninput=telaTME; $('#niBusca').oninput=telaNI; $('#abBusca').oninput=telaAbertura; $('#coBusca').oninput=$('#coMin').oninput=telaConsolidada;
 $('#puExp').onclick=()=>csv(COLS_PU,puLista,'pu_tecnicos.csv');
 $('#tmExp').onclick=()=>csv(COLS_TM,tmLista,'tme_tecnicos.csv');
 $('#tmExpOs').onclick=()=>csv(COLS_OS,tmOs,'tme_ordens.csv');
 $('#niExp').onclick=()=>csv(COLS_NI,niLista,'nao_iniciadas.csv');
+$('#coAdd').onclick=()=>$('#coArq').click(); $('#coArq').onchange=e=>{adicionarDias([...e.target.files]);e.target.value=''};
+$('#coAtual').onclick=async()=>{if(enviando)return;enviando=true;try{aviso('Dia adicionado: '+(await guardarDias(BASE,META.ref,META.arquivo)).map(diaCurto).join(', '))}catch(e){aviso(erroPt(e))}enviando=false};
+$('#coExp').onclick=()=>csv(COLS_CO,coLista,'pu_consolidada.csv');
+$('#coExpDia').onclick=()=>csv([['nome','Técnico'],['id','ID'],['ger','Gerência'],['es','ES'],['dia','Dia'],['c','Concluídas'],['n','Não concluídas']],coLista.flatMap(t=>t.ds.map(d=>({...d,dia:diaCurto(d.dia)+'/'+d.dia.slice(0,4),nome:t.nome,id:t.id,ger:t.ger,es:t.es}))),'pu_dia_a_dia.csv');
 $('#abExp').onclick=()=>csv(COLS_AB,abLista,'abertura_de_horario.csv');
 const tip=$('#tip');
 document.addEventListener('mousemove',e=>{const t=e.target.closest&&e.target.closest('[data-tip]');if(!t){tip.style.display='none';return}
@@ -358,6 +457,6 @@ Acesso.observar(s=>{
   if(aberto) return; aberto=true; GESTOR=!!s.gestor;
   $('#btnCarregar').hidden=!GESTOR; $('#btnSair').hidden=!s.user; $('#quem').textContent=s.user?s.user.email:'modo de conferência, sem login';
   if(GESTOR&&MODO==='nuvem'){document.querySelector('#abas [data-pag=acessos]').hidden=false;Acesso.usuarios(l=>{USUARIOS=l;telaAcessos()},e=>aviso(erroPt(e)));telaAcessos()}
-  abrirPag(location.hash.slice(1)||'pu');
+  montarSlicers(); abrirPag(location.hash.slice(1)||'pu');
   Acesso.observarBase(baseMudou,e=>vazio('Não foi possível abrir a base',erroPt(e),false));
 });
