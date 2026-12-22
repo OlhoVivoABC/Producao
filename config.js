@@ -5,12 +5,12 @@
    são as regras do arquivo firestore.rules.
    ============================================================ */
 const firebaseConfig = {
-  apiKey: "",
-  authDomain: "",
-  projectId: "",
-  storageBucket: "",
-  messagingSenderId: "",
-  appId: ""
+  apiKey: "AIzaSyAk50_Tia_LnL3J_-cT5XhPVcdNb-ARAzI",
+  authDomain: "producao-sp.firebaseapp.com",
+  projectId: "producao-sp",
+  storageBucket: "producao-sp.firebasestorage.app",
+  messagingSenderId: "494837219843",
+  appId: "1:494837219843:web:739f3519fda3bac5e3c436"
 };
 
 // E-mail do gestor: carrega a base e libera os acessos.
