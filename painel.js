@@ -28,6 +28,8 @@ const P={}; for(const p in PF){P[p]={};for(const k in PF[p])P[p][k]=new Set()}
 let internas=false, tmStatus='c', semOrdem=false, TEC=new Map();
 let EXTRA=[]; // técnicos ativos na escala que não têm nenhuma ordem na base
 let equipe=true; // tabelas abertas por equipe (true) ou por região (false)
+let incluirSem=false; // PU: contar também técnicos fora do cadastro
+const doCad=r=>incluirSem||!APOIO.cad||!!r.cad;
 let recAb=null; // célula clicada na tabela da abertura
 let recorte=null; // célula clicada na tabela de não iniciadas
 const GER={v:'nossos',reg:''}; // Gerência e, dentro do ABC, Norte ou Sul
@@ -48,13 +50,13 @@ const conc=r=>r.st==='Concluída', nconc=r=>r.st==='Não Concluída';
 
 /* ================= Filtros ================= */
 const daTela={
-  pu:r=>!r.interna&&!r.nc&&(conc(r)||nconc(r)),
+  pu:r=>!r.interna&&!r.nc&&(conc(r)||nconc(r))&&doCad(r),
   tme:r=>!r.nc&&(internas||!r.interna)&&(conc(r)||(tmStatus==='cn'&&nconc(r)))&&isFinite(r.dmin),
   'nao-iniciadas':r=>(internas||!r.interna)&&r.st==='Não Iniciada',
   abertura:r=>!r.fila&&!r.nc&&(semOrdem||!r.interna),
-  'pu-consolidada':r=>!r.nc&&noPeriodo(r.dia) };
+  'pu-consolidada':r=>!r.nc&&noPeriodo(r.dia)&&doCad(r) };
 const naGer=r=>!GER.v||((GER.v==='nossos'?r.ger==='ABC'||r.ger==='Mogi':r.ger===GER.v)&&(GER.v!=='ABC'||!GER.reg||r.reg===GER.reg));
-function passa(r,ign){ if(!naGer(r)) return false; for(const k in SL) if(k!==ign&&!(SL_FORA[PAG]||[]).includes(k)&&F[k].size&&!F[k].has(r[k])) return false; return true }
+function passa(r,ign){ if(!naGer(r)) return false; for(const k in SL) if(k!==ign&&!(Array.isArray(ign)&&ign.includes(k))&&!(SL_FORA[PAG]||[]).includes(k)&&F[k].size&&!F[k].has(r[k])) return false; return true }
 const filtrados=ign=>(PAG==='pu-consolidada'?HIST:PAG==='abertura'?BASE.concat(EXTRA):BASE).filter(r=>daTela[PAG](r)&&passa(r,ign));
 const alterna=(s,v)=>{s.has(v)?s.delete(v):s.add(v);render()};
 
@@ -80,9 +82,11 @@ function montarSlicers(){
   pe.querySelector('select').onchange=e=>{periodo=e.target.value;P['pu-consolidada'].dia.clear();render()}; opcoesPeriodo();
   const so=document.createElement('label'); so.className='toggle'; so.id='tgSem'; so.innerHTML='<input type="checkbox" id="chkSem"><span>Incluir folgas, cabistas e sem ordem</span>';
   s.appendChild(so); so.querySelector('input').onchange=e=>{semOrdem=e.target.checked;render()};
+  const sc=document.createElement('label'); sc.className='toggle'; sc.id='tgSc'; sc.innerHTML='<input type="checkbox" id="chkSc"><span>Incluir técnicos sem cadastro</span>';
+  s.appendChild(sc); sc.querySelector('input').onchange=e=>{incluirSem=e.target.checked;render()}; $('#chkSc').checked=incluirSem;
   $('#chkInt').checked=internas; $('#selSt').value=tmStatus; $('#chkSem').checked=semOrdem;
   const l=document.createElement('button'); l.className='limpar'; l.textContent='Limpar filtros';
-  l.onclick=()=>{for(const k in F)F[k].clear();for(const p in P)for(const k in P[p])P[p][k].clear();internas=semOrdem=false;periodo=$('#selPer').value='';GER.v='nossos';GER.reg='';recorte=recAb=null;$('#selGer').value='nossos';$('#selReg').value='';$('#chkSem').checked=false;tmStatus='c';$('#chkInt').checked=false;$('#selSt').value='c';render()};
+  l.onclick=()=>{for(const k in F)F[k].clear();for(const p in P)for(const k in P[p])P[p][k].clear();internas=semOrdem=incluirSem=false;$('#chkSc').checked=false;periodo=$('#selPer').value='';GER.v='nossos';GER.reg='';recorte=recAb=null;$('#selGer').value='nossos';$('#selReg').value='';$('#chkSem').checked=false;tmStatus='c';$('#chkInt').checked=false;$('#selSt').value='c';render()};
   s.appendChild(l);
 }
 function abrirPop(d,k){
@@ -106,7 +110,7 @@ const rotFiltro=(k,v)=>k==='dia'?diaCurto(v):k==='fpu'?FAIXAS_PU[v][0]:k==='faix
 function atualizarSlicers(){
   document.querySelectorAll('.slicer[data-k]').forEach(d=>{const s=F[d.dataset.k];d.querySelector('.valor span').textContent=s.size===0?'Tudo':s.size===1?[...s][0]:`${s.size} selecionados`});
   $('#slSt').hidden=PAG!=='tme'; $('#tgInt').hidden=!['tme','nao-iniciadas'].includes(PAG); $('#slPer').hidden=PAG!=='pu-consolidada';
-  document.querySelectorAll('.slicer[data-k]').forEach(d=>d.hidden=(SL_FORA[PAG]||[]).includes(d.dataset.k)||(!APOIO.cad&&SL_EQ.includes(d.dataset.k))); $('#tgSem').hidden=PAG!=='abertura'; $('#slReg').hidden=GER.v!=='ABC';
+  document.querySelectorAll('.slicer[data-k]').forEach(d=>d.hidden=(SL_FORA[PAG]||[]).includes(d.dataset.k)||(!APOIO.cad&&SL_EQ.includes(d.dataset.k))); $('#tgSem').hidden=PAG!=='abertura'; $('#tgSc').hidden=!APOIO.cad||!['pu','pu-consolidada'].includes(PAG); $('#slReg').hidden=GER.v!=='ABC';
   $('#chips').innerHTML=Object.keys(PF[PAG]).filter(k=>P[PAG][k].size).map(k=>`<span class="chip">${PF[PAG][k]}: ${esc([...P[PAG][k]].sort().map(v=>rotFiltro(k,v)).join(', '))} <button data-k="${k}" aria-label="Remover filtro">×</button></span>`).join('');
   if(PAG==='abertura'&&recAb) $('#chips').innerHTML+=`<span class="chip">Recorte da tabela: ${esc(recAb.nome)} <button data-k="recAb" aria-label="Remover filtro">×</button></span>`;
   if(PAG==='nao-iniciadas'&&recorte) $('#chips').innerHTML+=`<span class="chip">Recorte da tabela: ${esc(recorte.nome)} <button data-k="recorte" aria-label="Remover filtro">×</button></span>`;
@@ -179,6 +183,26 @@ function csv(cols,rows,nome){
 }
 const COLS_OS=[['pon','PON'],['desig','Designador'],['tec','Técnico'],['idt','ID técnico'],['st','Status'],['nat','Natureza'],['tipo','Tipo de atividade'],['janela','Janela'],['ini','Início'],['fim','Término'],['dur','Duração'],['desl','Deslocamento'],['pts','PU'],['gte','Gerente'],['coord','Coordenador'],['sup','Supervisor'],['es','ES'],['cidade','Cidade'],['at','AT'],['bairro','Bairro'],['seg','Segmento'],['rede','Rede']];
 
+/* ================= Rankings de PU: gerente, coordenador, supervisor e técnico ================= */
+const NIVEIS=[['gte','Gerentes regionais','gerente','gerentes',['gte','coord','sup']],['coord','Coordenadores','coordenador','coordenadores',['coord','sup']],['sup','Supervisores','supervisor','supervisores',['sup']],['idt','Técnicos','técnico','técnicos',null]];
+// val(linhas) -> PU; busca = campo de busca da lista de técnicos da tela; mais = filtro extra da tela
+function rankings(el,val,busca,mais=()=>true){
+  const e=$(el); e.hidden=!APOIO.cad; if(!APOIO.cad) return;
+  const sel=k=>F[k]&&F[k].size?[...F[k]].join(', '):'', q=$(busca).value.trim();
+  const L=NIVEIS.map(([k,,,,ign])=>{const R=filtrados(ign).filter(mais); return {R,l:[...grupos(k==='idt'?R:R.filter(r=>r.cad),k)].map(([v,rs])=>({v,nome:k==='idt'?rs[0].tec:v,pu:val(rs),n:nTec(rs),sup:rs[0].sup})).sort((a,b)=>b.pu-a.pu||a.nome.localeCompare(b.nome))}});
+  const mx=Math.max(1e-9,...L.slice(0,3).flatMap(x=>x.l.map(y=>y.pu)));
+  const rol=[...e.querySelectorAll('.rk-l')].map(x=>x.scrollTop);
+  e.innerHTML=NIVEIS.map(([k,tit,um,varios],i)=>{const {R,l}=L[i], m=k==='idt'?Math.max(1e-9,...l.map(x=>x.pu)):mx, acima=k==='coord'?sel('gte'):k==='sup'?sel('coord')||sel('gte'):k==='idt'?sel('sup')||sel('coord')||sel('gte'):'', nt=nTec(R);
+    let pos=0,ant=null; return `<div class="rk"><h3>${tit}<small>${acima?esc(acima)+' · ':''}${fmt(nt)} técnicos</small></h3><div class="rk-l">${l.slice(0,k==='idt'?100:999).map((x,j)=>{if(ant===null||Math.abs(x.pu-ant)>.004)pos=j+1;ant=x.pu;const on=k==='idt'?q&&q===x.v:F[k].has(x.v);
+      return `<button class="rk-i ${on?'on':''}" data-k="${k}" data-v="${esc(x.v)}" aria-pressed="${on}"><span class="ps p${pos<4?pos:0}">${pos}º</span><span class="mi"><span class="nm">${esc(x.nome)}</span><span class="tr"><span style="width:${Math.max(0,x.pu/m*100)}%"></span></span></span><span class="vl"><b>${fx(x.pu,2)}</b><small>${k==='idt'?(x.sup[0]==='('?'sem cadastro':'sup. '+esc(x.sup.split(' ')[0])):fmt(x.n)+(x.n>1?' técnicos':' técnico')}</small></span></button>`}).join('')||'<span class="nota" style="padding:10px 14px;display:block">Sem dados para os filtros atuais</span>'}</div><div class="rk-p">${fmt(l.length)} ${l.length===1?um:varios}${k==='idt'&&l.length>100?' · mostrando os 100 primeiros':''}</div></div>`}).join('');
+  e.querySelectorAll('.rk-l').forEach((x,i)=>x.scrollTop=rol[i]||0);
+  e.querySelectorAll('.rk-i').forEach(b=>b.onclick=()=>{const {k,v}=b.dataset;
+    if(k==='idt'){$(busca).value=q===v?'':v;render();return}
+    const tinha=F[k].size===1&&F[k].has(v); for(const x of NIVEIS.find(n=>n[0]===k)[4]) F[x].clear(); if(!tinha) F[k].add(v); $(busca).value=''; render()});
+}
+// quantos técnicos ficaram fora da conta por falta de cadastro
+function notaSem(el,rows){ const n=APOIO.cad&&!incluirSem?nTec(rows.filter(r=>!r.cad&&!r.nc&&passa(r))):0; $(el).hidden=!n; $(el).textContent=`${fmt(n)} ${n>1?'técnicos sem cadastro estão':'técnico sem cadastro está'} fora desta conta.${GESTOR?' Defina o supervisor deles na aba Sem cadastro para que entrem.':''}`; }
+
 /* ================= Tela 1: PU ================= */
 function porTecnico(R){
   return [...grupos(R,'idt')].map(([id,rs])=>{const c=rs.filter(conc), d=rs.map(r=>r.dsl).filter(isFinite);
@@ -200,6 +224,7 @@ function telaPU(){
     ['Não concluídas',fmt(N.length),pct(N.length,R.length)+' das visitas',true],
     ['Técnicos sem conclusão',fmt(zero),pct(zero,T.length)+' dos técnicos em campo',true]]);
   const sp=[...new Set(C.filter(r=>!temPonto(r.tipo)).map(r=>r.tipo))]; $('#puAviso').hidden=!sp.length; $('#puAviso').textContent='Atividades concluídas sem pontuação na tabela de PU (valem 0): '+sp.join(', ')+(GESTOR?'. Preencha na aba Sem cadastro.':'');
+  notaSem('#puSem',BASE.filter(r=>!r.interna&&!r.fila&&(conc(r)||nconc(r)))); rankings('#puRank',rs=>soma(rs,'pts')/nTec(rs),'#puBusca');
   const f=FAIXAS_PU.map(()=>0); T.forEach(t=>f[faixaQtd(t)]++);
   colunas('#puFaixa',f.map((n,i)=>[String(i),FAIXAS_PU[i][0],n,fmt(n),`${fmt(n)} técnicos (${pct(n,T.length)})`,i===0]),p.qtd);
   aninhado('#puMot',N,'ctx','mot',p.ctx,p.mot,'ordens');
@@ -398,6 +423,7 @@ function telaConsolidada(){
     ['Dias no período',fmt(nd),`${fmt(DIAS.length)} adicionados no total`],
     ['Dias por técnico',fx(T.length?td/T.length:NaN,1),'média de dias trabalhados'],
     ['Não concluídas',fmt(n),pct(n,c+n)+' das visitas',true]]);
+  notaSem('#coSem',HIST.filter(r=>noPeriodo(r.dia))); rankings('#coRank',rs=>soma(rs,'pts')/tecDias(rs),'#coBusca',r=>!p.dia.size||p.dia.has(r.dia));
   const pd=[...grupos(B,'dia')].sort((a,b)=>a[0].localeCompare(b[0])).slice(-31);
   colunas('#coDia',pd.map(([d,rs])=>{const v=soma(rs,'pts')/tecDias(rs);return [d,diaCurto(d),v,fx(v,2),`${diaLongo(d)}: ${fmt(soma(rs,'c'))} concluídas por ${fmt(nTec(rs))} técnicos`]}),p.dia);
   const f=FAIXAS_PU.map(()=>0); T.forEach(t=>f[faixaPu(t)]++);
@@ -505,9 +531,9 @@ function avisoFalta(){ // lembra o gestor do que falta carregar
 }
 // números da capa: sempre ABC e Mogi, com as mesmas contas das telas
 function fazerResumo(){
-  const nos=r=>r.ger==='ABC'||r.ger==='Mogi', os=BASE.filter(r=>!r.interna&&nos(r)), c=os.filter(r=>conc(r)&&!r.nc), tec=nTec(os.filter(r=>!r.nc&&(conc(r)||nconc(r)))), ni=os.filter(r=>r.st==='Não Iniciada');
+  const nos=r=>r.ger==='ABC'||r.ger==='Mogi', os=BASE.filter(r=>!r.interna&&nos(r)), ok=r=>!r.nc&&(!APOIO.cad||r.cad), c=os.filter(r=>conc(r)&&ok(r)), tec=nTec(os.filter(r=>ok(r)&&(conc(r)||nconc(r)))), ct=os.filter(r=>conc(r)&&!r.nc), ni=os.filter(r=>r.st==='Não Iniciada');
   const T=[...new Set(BASE.concat(EXTRA).filter(r=>!r.fila&&!r.nc&&!r.interna&&nos(r)).map(r=>r.idt))].map(i=>TEC.get(i)).filter(esperado);
-  return {escopo:'ABC e Mogi',total:os.length,concluidas:c.length,pontos:APOIO.pontos?Math.round(soma(c,'pts')*10)/10:null,tecnicos:tec,pu:tec?soma(c,'pts')/tec:null,tme:c.length?media(c.map(r=>r.dmin).filter(isFinite)):null,ni:ni.length,venc:ni.filter(r=>r.vencida).length,comOrdem:T.length,semBaixa:T.filter(t=>t.sit!=='ok').length};
+  return {escopo:'ABC e Mogi',total:os.length,concluidas:c.length,pontos:APOIO.pontos?Math.round(soma(c,'pts')*10)/10:null,tecnicos:tec,pu:tec?soma(c,'pts')/tec:null,tme:ct.length?media(ct.map(r=>r.dmin).filter(isFinite)):null,ni:ni.length,venc:ni.filter(r=>r.vencida).length,comOrdem:T.length,semBaixa:T.filter(t=>t.sit!=='ok').length};
 }
 /* ---------- bases de apoio (gestor) ---------- */
 const DEF_APOIO={pontos:[COLS_PONTOS,['ativ','pu'],'Tabela de PU'],cad:[COLS_CADASTRO,['nome','sup','coord','gte'],'Cadastro da equipe']};

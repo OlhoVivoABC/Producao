@@ -186,6 +186,20 @@ button{font-family:inherit;font-size:inherit;cursor:pointer}
 .cp{width:64px;text-align:right;border:1px solid #8A8886;padding:4px 6px;font:inherit}.cp.erro{border-color:var(--mag);outline:1px solid var(--mag)}
 .cs{width:250px;max-width:100%;border:1px solid #8A8886;background:#fff;padding:4px;font:inherit}
 .btn:disabled{opacity:.5;cursor:default}
+.ranks{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:8px}.ranks[hidden]{display:none}
+.rk{background:var(--card);border:1px solid var(--borda);display:flex;flex-direction:column;min-width:0}
+.rk h3{margin:0;padding:11px 14px;font-size:14px;font-weight:700;background:var(--roxo-cl);border-bottom:1px solid var(--borda);display:flex;justify-content:space-between;gap:10px;align-items:baseline}
+.rk h3 small{font-weight:400;font-size:11px;color:var(--txt2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rk-l{height:232px;overflow:auto;padding:6px 0}
+.rk-i{width:100%;border:0;background:none;display:grid;grid-template-columns:30px minmax(0,1fr) 86px;gap:10px;align-items:center;padding:5px 14px;text-align:left;color:var(--txt)}
+.rk-i:hover{background:#FAF7FC}.rk-i.on{background:var(--roxo-cl);box-shadow:inset 3px 0 0 var(--mag)}
+.ps{height:24px;display:flex;align-items:center;justify-content:center;font-size:12px;color:var(--txt2);border-radius:4px;font-variant-numeric:tabular-nums}
+.ps.p1{background:var(--mag);color:#fff;font-weight:700}.ps.p2{background:var(--roxo);color:#fff;font-weight:700}.ps.p3{background:#D9C2E8;color:var(--roxo-esc);font-weight:700}
+.mi{min-width:0}.nm{display:block;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-bottom:4px}
+.tr{display:block;height:6px;background:#EDEBE9;border-radius:3px;overflow:hidden}.tr span{display:block;height:100%;border-radius:3px;background:linear-gradient(90deg,var(--roxo),var(--mag))}
+.vl{text-align:right;min-width:0}.vl b{display:block;font-size:15px;line-height:1.1;color:var(--roxo-esc);font-variant-numeric:tabular-nums}.vl small{font-size:11px;color:var(--txt2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}
+.rk-p{border-top:1px solid var(--borda);padding:8px 14px;font-size:11.5px;color:var(--txt2)}
+@media (max-width:820px){.ranks{grid-template-columns:minmax(0,1fr)}.rk-l{height:auto;max-height:300px}}
 .falta{background:#FDE6F2;border-left:4px solid var(--mag);color:#7A0044;padding:9px 12px;margin-bottom:12px;display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap}
 .bs{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:8px}
 .col .b{flex:none}.col.fixa{cursor:default}.slicer .sel{height:18px;margin-left:-4px}
@@ -221,7 +235,8 @@ button:focus-visible,input:focus-visible,select:focus-visible,.marca:focus-visib
       <div class="chips" id="chips"></div>
 
       <section class="pagina" data-pag="pu">
-        <div class="kpis" id="puKpis"></div><p class="nota alerta" id="puAviso" hidden style="margin:0 0 8px"></p>
+        <div class="kpis" id="puKpis"></div><p class="nota alerta" id="puAviso" hidden style="margin:0 0 8px"></p><p class="nota" id="puSem" hidden style="margin:0 0 8px"></p>
+        <div class="ranks" id="puRank" hidden></div>
         <div class="grade">
           <div class="vis c7">
             <h3>Técnicos por PU do dia <small>clique para filtrar os técnicos</small></h3>
@@ -295,7 +310,8 @@ button:focus-visible,input:focus-visible,select:focus-visible,.marca:focus-visib
         <div class="ferr" id="coAcoes" hidden><button class="btn" id="coAdd">Adicionar dias (.xlsx)</button><button class="btn" id="coAtual">Adicionar a base do dia</button><span class="nota">Um dia que já existe é substituído. Prefira a base tirada no fim do dia.</span><input type="file" id="coArq" accept=".xlsx" multiple hidden></div>
         <div class="vazio" id="coVazio"><h2>Nenhum dia adicionado</h2><p id="coVzTxt" style="margin:0"></p></div>
         <div id="coCorpo" hidden>
-        <div class="kpis" id="coKpis"></div>
+        <div class="kpis" id="coKpis"></div><p class="nota" id="coSem" hidden style="margin:0 0 8px"></p>
+        <div class="ranks" id="coRank" hidden></div>
         <div class="grade">
           <div class="vis c7"><h3>PU por dia <small>até 31 dias · clique para filtrar</small></h3><div class="colunas" id="coDia"></div><div class="eixo" id="coDiaX"></div></div>
           <div class="vis c5"><h3>Técnicos por PU média <small>clique para filtrar os técnicos</small></h3><div class="colunas" id="coFaixa"></div><div class="eixo" id="coFaixaX"></div></div>
@@ -357,12 +373,12 @@ button:focus-visible,input:focus-visible,select:focus-visible,.marca:focus-visib
 <div class="aviso" id="aviso" role="status"></div>
 <div class="tip" id="tip"></div>
 
-<script src="firebase-app-compat.js?v=8"></script>
-<script src="firebase-auth-compat.js?v=8"></script>
-<script src="firebase-firestore-compat.js?v=8"></script>
-<script src="config.js?v=8"></script>
-<script src="base.js?v=8"></script>
-<script src="acesso.js?v=8"></script>
-<script src="painel.js?v=8"></script>
+<script src="firebase-app-compat.js?v=9"></script>
+<script src="firebase-auth-compat.js?v=9"></script>
+<script src="firebase-firestore-compat.js?v=9"></script>
+<script src="config.js?v=9"></script>
+<script src="base.js?v=9"></script>
+<script src="acesso.js?v=9"></script>
+<script src="painel.js?v=9"></script>
 </body>
 </html>
