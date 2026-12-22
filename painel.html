@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Atividades do Dia</title>
+<link rel="icon" href="data:,">
+<style>
+:root{
+  --roxo:#660099; --roxo-esc:#4a0070; --roxo-cl:#efe6f5; --mag:#E6007E;
+  --fundo:#F3F2F1; --card:#FFFFFF; --borda:#E1DFDD; --txt:#252423; --txt2:#605E5C; --txt3:#8A8886;
+  --barra:#660099; --barra-off:#D9CCE3;
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{margin:0;height:100%}
+body{font-family:"Segoe UI",-apple-system,"Helvetica Neue",Arial,sans-serif;font-size:13px;color:var(--txt);background:var(--fundo);display:flex;flex-direction:column}
+button{font-family:inherit;font-size:inherit;cursor:pointer}
+
+/* topo */
+.topo{height:48px;background:var(--roxo);color:#fff;display:flex;align-items:center;padding:0 16px;gap:14px;flex:none}
+.marca{font-weight:700;font-size:22px;letter-spacing:-.5px;line-height:1}
+.sep{width:1px;height:22px;background:rgba(255,255,255,.35)}
+.titulo{font-size:15px;font-weight:600}
+.carga{font-size:12px;opacity:.8;margin-left:4px}
+.topo .esp{flex:1}
+.btn-topo{background:transparent;border:1px solid rgba(255,255,255,.55);color:#fff;padding:6px 12px;border-radius:2px}
+.btn-topo:hover{background:rgba(255,255,255,.12)}
+
+/* corpo */
+.corpo{flex:1;display:flex;min-height:0}
+.conteudo{flex:1;overflow:auto;padding:12px 16px 16px}
+
+/* segmentações */
+.slicers{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end;margin-bottom:12px}
+.slicer{background:var(--card);border:1px solid var(--borda);padding:6px 8px 7px;min-width:150px;position:relative}
+.slicer label{display:block;font-size:11px;color:var(--txt2);margin-bottom:3px}
+.slicer .valor{border:0;background:transparent;width:100%;text-align:left;padding:0;display:flex;justify-content:space-between;gap:8px;color:var(--txt)}
+.slicer .valor::after{content:"";border:4px solid transparent;border-top-color:var(--txt2);margin-top:6px}
+.pop{position:absolute;top:100%;left:-1px;z-index:20;background:#fff;border:1px solid var(--borda);box-shadow:0 4px 12px rgba(0,0,0,.12);min-width:calc(100% + 2px);max-width:340px;max-height:320px;overflow:auto;padding:4px 0;display:none}
+.pop.aberto{display:block}
+.pop .busca{margin:4px 8px 6px;width:calc(100% - 16px);border:1px solid var(--borda);padding:5px 6px;font:inherit}
+.pop .op{display:flex;gap:8px;align-items:center;padding:4px 10px;white-space:nowrap;cursor:pointer}
+.pop .op:hover{background:var(--fundo)}
+.pop .op input{accent-color:var(--roxo);margin:0}
+.pop .op .n{margin-left:auto;color:var(--txt3);font-variant-numeric:tabular-nums;padding-left:12px}
+.pop .acoes{display:flex;justify-content:space-between;padding:4px 10px;border-bottom:1px solid var(--borda);margin-bottom:4px}
+.pop .acoes button{border:0;background:none;color:var(--roxo);padding:2px 0}
+.slicer .sel{border:0;background:transparent;width:100%;padding:0;font:inherit;color:var(--txt);cursor:pointer;outline:none}
+.toggle{background:var(--card);border:1px solid var(--borda);padding:6px 10px;display:flex;align-items:center;gap:8px;height:43px}
+.toggle input{accent-color:var(--mag);width:15px;height:15px;margin:0}
+.toggle span{font-size:12px}
+.limpar{border:0;background:none;color:var(--roxo);padding:6px 4px;height:43px}
+.limpar:hover{text-decoration:underline}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin:-4px 0 10px}
+.chip{background:var(--roxo-cl);color:var(--roxo-esc);padding:3px 8px;font-size:12px;display:flex;gap:6px;align-items:center}
+.chip button{border:0;background:none;color:var(--roxo-esc);padding:0;font-size:14px;line-height:1}
+
+/* KPIs */
+.kpis{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px;margin-bottom:8px}
+.kpi{background:var(--card);border:1px solid var(--borda);padding:10px 14px 12px;border-top:3px solid var(--roxo)}
+.kpi.mag{border-top-color:var(--mag)}
+.kpi .rot{font-size:12px;color:var(--txt2)}
+.kpi .num{font-size:28px;font-weight:600;margin-top:2px;font-variant-numeric:tabular-nums;line-height:1.15}
+.kpi .sub{font-size:11px;color:var(--txt3);margin-top:2px}
+
+/* grade de visuais */
+.grade{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:8px}
+.vis{background:var(--card);border:1px solid var(--borda);padding:10px 12px 12px;min-width:0;display:flex;flex-direction:column}
+.vis h3{margin:0 0 8px;font-size:13px;font-weight:600;display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.vis h3 small{font-weight:400;color:var(--txt3);font-size:11px}
+.c4{grid-column:span 4}.c5{grid-column:span 5}.c6{grid-column:span 6}.c7{grid-column:span 7}.c8{grid-column:span 8}.c12{grid-column:span 12}
+
+/* barras horizontais */
+.hb{display:grid;grid-template-columns:minmax(90px,max-content) 1fr 44px;gap:3px 8px;align-items:center}
+.hb .r{display:contents;cursor:pointer}
+.hb .l{font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:230px;color:var(--txt)}
+.hb .t{height:16px;position:relative}
+.hb .b{height:100%;background:var(--barra);border-radius:0 3px 3px 0;min-width:2px;transition:width .2s}
+.hb .v{font-size:12px;text-align:right;font-variant-numeric:tabular-nums;color:var(--txt2)}
+.hb .r:hover .l{color:var(--roxo)}
+.hb .r:hover .b{background:var(--roxo-esc)}
+.hb.tem-sel .r:not(.sel) .b{background:var(--barra-off)}
+.hb .r.fechado .b{background:#C8C6C4}
+
+/* status com motivo aninhado */
+.hs{grid-template-columns:minmax(150px,max-content) 1fr 44px}
+.hs .xp{display:inline-block;width:14px;color:var(--roxo);font-family:monospace;cursor:pointer}
+.hs .xp.semx{cursor:default}
+.hs .r.f .l{padding-left:22px;color:var(--txt2);font-size:11.5px}
+.hs .r.f .b{background:#B48ACB;height:11px;margin-top:2.5px}
+.hs .r.f .v{font-size:11px}
+.hs .r.f:hover .b{background:var(--roxo)}
+.hs.tem-sel .r.f .b{background:#B48ACB}
+.hs .r.f{cursor:pointer}.hs .r.f.sel .b{background:var(--mag)}.hs .r.f.sel .l{color:var(--txt);font-weight:600}
+/* colunas (aging) */
+.lnk{border:0;background:none;color:var(--roxo);padding:0;font-size:12px}.lnk:hover{text-decoration:underline}
+.colunas{display:flex;align-items:flex-end;gap:6px;height:190px;padding-top:18px;border-bottom:1px solid var(--borda)}
+.col{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;cursor:pointer;min-width:0}
+.col .v{font-size:11px;color:var(--txt2);margin-bottom:3px;font-variant-numeric:tabular-nums}
+.col .b{width:100%;max-width:46px;background:var(--barra);border-radius:3px 3px 0 0;min-height:2px;transition:height .2s}
+.col.critico .b{background:var(--mag)}
+.col:hover .b{filter:brightness(.85)}
+.colunas.tem-sel .col:not(.sel) .b{background:var(--barra-off)}
+.eixo{display:flex;gap:6px}
+.eixo span{flex:1;text-align:center;font-size:11px;color:var(--txt2);padding-top:4px}
+.legenda{display:flex;gap:14px;font-size:11px;color:var(--txt2);margin-top:8px}
+.legenda i{display:inline-block;width:10px;height:10px;margin-right:5px;vertical-align:-1px}
+
+/* tabelas / matriz */
+.tab{width:100%;border-collapse:collapse;font-size:12px}
+.tab th{text-align:left;font-weight:600;color:var(--txt2);padding:6px 8px;border-bottom:2px solid var(--roxo);background:#fff;position:sticky;top:0;white-space:nowrap;cursor:pointer;user-select:none}
+.tab th.num,.tab td.num{text-align:right;font-variant-numeric:tabular-nums}
+.tab td{padding:5px 8px;border-bottom:1px solid #EDEBE9;white-space:nowrap}
+.tab tr:hover td{background:#FAF9F8}
+.tab .n1 td{font-weight:600;background:#FAF7FC}
+.tab .n2 td:first-child{padding-left:24px}
+.tab .n3 td:first-child{padding-left:44px;color:var(--txt2)}
+.tab .exp{display:inline-block;width:14px;color:var(--roxo);cursor:pointer;font-family:monospace}
+.tab tfoot td{font-weight:600;border-top:2px solid var(--borda);border-bottom:0}
+.rolagem{overflow:auto;max-height:420px}
+.minibar{display:inline-block;height:8px;background:var(--roxo);vertical-align:middle;margin-right:6px;border-radius:0 2px 2px 0}
+.alerta{color:var(--mag);font-weight:600}
+.tag{display:inline-block;padding:1px 6px;font-size:11px;background:var(--fundo);color:var(--txt2)}
+.tag.cab{background:#FDE6F2;color:#A3005A}
+
+/* explosão da FAC */
+.facrow{cursor:pointer}
+.facrow.aberta td{background:#F6F0FA;font-weight:600}
+.facdet>td{padding:0 0 10px 22px;background:#FBF9FD;white-space:normal}
+.facbox{max-width:calc(100vw - 90px);border-left:3px solid var(--roxo);padding:8px 10px 6px;background:#fff}
+.facres{display:flex;gap:28px;flex-wrap:wrap;margin-bottom:8px;font-size:11.5px}
+.facres div{display:flex;flex-direction:column;gap:2px;min-width:140px}
+.facres b{font-size:11px;color:var(--txt2);font-weight:600;margin-bottom:2px}
+.facres i{font-style:normal;color:var(--txt3);margin-left:4px;font-variant-numeric:tabular-nums}
+.tab.sub th{position:static;border-bottom:1px solid var(--roxo);font-size:11px;padding:4px 8px}
+.tab.sub td{font-size:11.5px;padding:4px 8px}
+.tab.sub tr.emmass td{color:var(--txt3)}
+.facacao{text-align:right;padding-top:6px}
+/* abas de página estilo Power BI */
+.paginas{height:34px;background:#fff;border-top:1px solid var(--borda);display:flex;align-items:stretch;padding-left:16px;flex:none}
+.paginas button{border:0;background:none;padding:0 18px;color:var(--txt2);border-top:3px solid transparent}
+.paginas button.ativa{color:var(--roxo);font-weight:600;border-top-color:var(--roxo);background:var(--fundo)}
+.pagina{display:none}.pagina.ativa{display:block}
+
+.ferr{display:flex;gap:8px;align-items:center;margin-bottom:8px;flex-wrap:wrap}
+.ferr input[type=search],.ferr input[type=number]{border:1px solid var(--borda);padding:5px 8px;font:inherit;background:#fff}
+.ferr .btn{border:1px solid var(--roxo);background:#fff;color:var(--roxo);padding:5px 12px}
+.ferr .btn:hover{background:var(--roxo-cl)}
+.nota{font-size:11px;color:var(--txt3)}
+
+/* vazio / carregar */
+.vazio{max-width:520px;margin:80px auto;background:#fff;border:1px solid var(--borda);padding:28px 32px;text-align:center}
+.vazio h2{margin:0 0 6px;font-size:18px;font-weight:600}
+.vazio p{color:var(--txt2);margin:0 0 18px}
+.drop{border:1px dashed #A19F9D;padding:26px;color:var(--txt2);cursor:pointer}
+.drop.sobre{border-color:var(--roxo);background:var(--roxo-cl);color:var(--roxo)}
+.btn-p{background:var(--roxo);color:#fff;border:0;padding:8px 18px;margin-top:12px}
+.aviso{position:fixed;bottom:48px;left:50%;transform:translateX(-50%);background:#252423;color:#fff;padding:8px 16px;font-size:12px;display:none;z-index:50}
+
+.tip{position:fixed;pointer-events:none;background:#fff;border:1px solid var(--borda);box-shadow:0 2px 8px rgba(0,0,0,.15);padding:6px 9px;font-size:12px;z-index:60;display:none;max-width:280px}
+.tip b{display:block;margin-bottom:2px}
+
+@media (max-width:1100px){.kpis{grid-template-columns:repeat(3,1fr)}.c4,.c5,.c6,.c7,.c8{grid-column:span 12}}
+
+.pagina .kpis{grid-template-columns:repeat(6,minmax(0,1fr))}
+.eixo span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.quem{font-size:12px;opacity:.85;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.topo{min-width:0}.topo .titulo,.topo .carga{white-space:nowrap}
+.nbad{display:inline-block;min-width:18px;padding:1px 5px;margin-left:6px;background:var(--mag);color:#fff;font-size:11px;text-align:center;border-radius:9px}
+.facbox .tab.sub td{white-space:nowrap}
+.bt-ok{border:0;background:var(--roxo);color:#fff;padding:5px 12px}.bt-ok:hover{background:var(--roxo-esc)}
+.bt-no{border:1px solid var(--borda);background:#fff;color:var(--txt);padding:4px 10px;margin-left:6px}.bt-no:hover{background:var(--fundo)}
+.tag.pend{background:#FDE6F2;color:#A3005A}.tag.lib{background:#E3F1E3;color:#0B5A0B}
+.col .b{flex:none}.slicer .sel{height:18px;margin-left:-4px}
+button:focus-visible,input:focus-visible,select:focus-visible,.marca:focus-visible{outline:2px solid var(--mag);outline-offset:1px}
+@media (max-width:1100px){.pagina .kpis{grid-template-columns:repeat(3,1fr)}}
+@media (max-width:640px){.pagina .kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.topo .carga,.quem{display:none}.topo{gap:8px;padding:0 10px}.topo .titulo{overflow:hidden;text-overflow:ellipsis}.btn-topo{padding:6px 8px;white-space:nowrap}
+ .conteudo{padding:10px}.slicer{min-width:calc(50% - 4px);flex:1}.hb{grid-template-columns:minmax(80px,45%) 1fr 48px}.paginas{padding-left:0;overflow-x:auto}.paginas button{padding:0 12px;white-space:nowrap}.eixo span{font-size:9px}.colunas,.eixo{gap:3px}.ferr input[type=search]{width:100%!important}}
+</style>
+</head>
+<body>
+<header class="topo">
+  <a class="marca" href="index.html" title="Voltar para a capa" style="color:inherit;text-decoration:none">vivo</a><span class="sep"></span>
+  <span class="titulo" id="titulo"></span>
+  <span class="carga" id="infoCarga"></span>
+  <span class="esp"></span>
+  <span class="quem" id="quem"></span>
+  <button class="btn-topo" id="btnCarregar" hidden>Carregar base</button>
+  <button class="btn-topo" id="btnSair" hidden>Sair</button>
+  <input type="file" id="arquivo" accept=".xlsx" hidden>
+</header>
+
+<div class="corpo">
+  <main class="conteudo" id="conteudo">
+    <div class="vazio" id="telaVazia">
+      <h2 id="vzTit">Abrindo…</h2>
+      <p id="vzTxt"></p>
+      <div class="drop" id="drop" hidden>Arraste o arquivo aqui ou clique para escolher</div>
+    </div>
+
+    <div id="painel" hidden>
+      <div class="slicers" id="slicers"></div>
+      <div class="chips" id="chips"></div>
+
+      <section class="pagina" data-pag="pu">
+        <div class="kpis" id="puKpis"></div>
+        <div class="grade">
+          <div class="vis c7">
+            <h3>Técnicos por quantidade de ordens concluídas <small>clique para filtrar os técnicos</small></h3>
+            <div class="colunas" id="puFaixa"></div><div class="eixo" id="puFaixaX"></div>
+            <div class="legenda"><span><i style="background:var(--roxo)"></i>com conclusão</span><span><i style="background:var(--mag)"></i>foi a campo e não concluiu nenhuma</span></div>
+          </div>
+          <div class="vis c5"><h3>Não concluídas por motivo <small>▸ abre o motivo · clique para filtrar</small></h3><div class="hb hs" id="puMot"></div></div>
+          <div class="vis c5"><h3>Concluídas por tipo de atividade <small>top 12 · clique para filtrar</small></h3><div class="hb" id="puTipo"></div></div>
+          <div class="vis c7"><h3>ES ▸ Cidade ▸ AT <small>clique no ▸ para abrir</small></h3><div class="rolagem" style="max-height:300px"><table class="tab" id="puMat"></table></div></div>
+          <div class="vis c12">
+            <h3>Técnicos <small id="puSub"></small></h3>
+            <div class="ferr"><input type="search" id="puBusca" placeholder="Buscar técnico…" style="width:300px"><button class="btn" id="puExp">Exportar CSV</button></div>
+            <div class="rolagem" style="max-height:560px"><table class="tab" id="puTab"></table></div>
+          </div>
+        </div>
+      </section>
+
+      <section class="pagina" data-pag="tme">
+        <div class="kpis" id="tmKpis"></div>
+        <div class="grade">
+          <div class="vis c7">
+            <h3>Ordens por tempo de execução <small>clique para filtrar</small></h3>
+            <div class="colunas" id="tmFaixa"></div><div class="eixo" id="tmFaixaX"></div>
+            <div class="legenda" id="tmLeg"></div>
+          </div>
+          <div class="vis c5"><h3>TME por hora de início <small>clique para filtrar</small></h3><div class="colunas" id="tmHora"></div><div class="eixo" id="tmHoraX"></div></div>
+          <div class="vis c6"><h3>TME por tipo de atividade <small id="tmTipoSub"></small></h3><div class="hb" id="tmTipo"></div></div>
+          <div class="vis c6"><h3>ES ▸ Cidade ▸ AT <small>clique no ▸ para abrir</small></h3><div class="rolagem" style="max-height:300px"><table class="tab" id="tmMat"></table></div></div>
+          <div class="vis c12">
+            <h3>Técnicos <small id="tmSub"></small></h3>
+            <div class="ferr"><input type="search" id="tmBusca" placeholder="Buscar técnico…" style="width:300px"><label>Mínimo de ordens <input type="number" id="tmMin" value="1" min="1" max="50" style="width:64px"></label><button class="btn" id="tmExp">Exportar técnicos</button><button class="btn" id="tmExpOs">Exportar ordens</button></div>
+            <div class="rolagem" style="max-height:560px"><table class="tab" id="tmTab"></table></div>
+          </div>
+        </div>
+      </section>
+
+      <section class="pagina" data-pag="nao-iniciadas">
+        <div class="kpis" id="niKpis"></div>
+        <div class="grade">
+          <div class="vis c7">
+            <h3>Não iniciadas por janela <small>clique para filtrar</small></h3>
+            <div class="colunas" id="niJan"></div><div class="eixo" id="niJanX"></div>
+            <div class="legenda"><span><i style="background:var(--roxo)"></i>dentro da janela</span><span><i style="background:var(--mag)"></i>janela vencida na hora da base</span></div>
+          </div>
+          <div class="vis c5"><h3>Natureza e tipo de atividade <small>▸ abre o tipo · clique para filtrar</small></h3><div class="hb hs" id="niNat"></div></div>
+          <div class="vis c6"><h3>Buckets com mais não iniciadas <small>top 12 · clique para filtrar</small></h3><div class="hb" id="niBkt"></div></div>
+          <div class="vis c6"><h3>ES ▸ Cidade ▸ AT <small>clique no ▸ para abrir</small></h3><div class="rolagem" style="max-height:300px"><table class="tab" id="niMat"></table></div></div>
+          <div class="vis c12">
+            <h3>Ordens não iniciadas <small id="niSub"></small></h3>
+            <div class="ferr"><input type="search" id="niBusca" placeholder="Buscar PON, designador, técnico, bairro…" style="width:300px"><button class="btn" id="niExp">Exportar CSV</button></div>
+            <div class="rolagem" style="max-height:560px"><table class="tab" id="niTab"></table></div>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <section class="pagina" data-pag="acessos">
+      <div class="vis">
+        <h3>Acessos <small id="acSub"></small></h3>
+        <p class="nota" style="margin:0 0 10px">Quem se cadastra entra como pendente e não vê nada até você liberar. Bloquear tira o acesso na hora, mesmo com a página aberta.</p>
+        <div class="rolagem" style="max-height:calc(100vh - 220px)"><table class="tab" id="acTab"></table></div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<nav class="paginas" id="abas">
+  <button data-pag="pu">PU</button>
+  <button data-pag="tme">TME</button>
+  <button data-pag="nao-iniciadas">Não iniciadas</button>
+  <button data-pag="acessos" hidden>Acessos<span class="nbad" id="acN" hidden></span></button>
+</nav>
+<div class="aviso" id="aviso" role="status"></div>
+<div class="tip" id="tip"></div>
+
+<script src="firebase-app-compat.js"></script>
+<script src="firebase-auth-compat.js"></script>
+<script src="firebase-firestore-compat.js"></script>
+<script src="config.js"></script>
+<script src="base.js"></script>
+<script src="acesso.js"></script>
+<script src="painel.js"></script>
+</body>
+</html>

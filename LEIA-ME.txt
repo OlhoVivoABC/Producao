@@ -1,0 +1,45 @@
+ATIVIDADES DO DIA - COMO COLOCAR NO AR
+
+PARA VER AGORA, SEM CONFIGURAR NADA
+Extraia o zip, abra o index.html no Chrome ou Edge, entre em uma tela e use
+"Carregar base". Neste modo não há login e a base fica só no seu computador.
+
+
+LIGAR O LOGIN (uma vez só)
+
+1. Entre em https://console.firebase.google.com com olhovivoabcmogi@gmail.com
+   e crie um projeto novo, por exemplo: atividades-sp.
+   Não use o projeto do Olho Vivo nem o do Cabista: as regras de um
+   substituiriam as do outro.
+
+2. Authentication > Primeiros passos > E-mail/senha > Ativar > Salvar.
+
+3. Firestore Database > Criar banco de dados > local southamerica-east1
+   (São Paulo) > modo de produção.
+   Depois abra a aba Regras, apague tudo, cole o conteúdo do arquivo
+   firestore.rules e clique em Publicar.
+
+4. Configurações do projeto (engrenagem) > Seus apps > ícone </> > registre o app.
+   O Firebase mostra um bloco "const firebaseConfig = { ... };".
+   Abra o config.js no Bloco de Notas, troque o bloco igual que está lá por
+   esse e salve.
+
+5. Crie o repositório na conta OlhoVivoABC, suba todos os arquivos desta pasta
+   e ative o GitHub Pages (Settings > Pages > branch main).
+   NUNCA suba a planilha para o GitHub: o repositório é público.
+
+6. Abra o site, clique em "Criar cadastro" e cadastre
+   olhovivoabcmogi@gmail.com. Confirme pelo link que chega no e-mail.
+   Esse é o acesso de gestor.
+
+7. No painel, clique em "Carregar base" e escolha a planilha .xlsx.
+
+
+NO DIA A DIA
+
+- A pessoa se cadastra com nome, e-mail e senha e fica em "Aguardando liberação".
+- Você abre a aba "Acessos" e clica em Liberar ou Recusar.
+  Libere só quem você reconhece; prefira quem já confirmou o e-mail.
+- "Bloquear" tira o acesso na hora.
+- Ao carregar uma base nova, ela substitui a anterior e aparece para todos.
+- Só o gestor carrega a base e libera acessos.

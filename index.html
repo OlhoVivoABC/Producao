@@ -1,0 +1,510 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Atividades do Dia</title>
+<link rel="icon" href="data:,">
+<meta name="theme-color" content="#2B0042">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+/* =========================================================
+   Tema no formato shadcn/tweakcn.
+   Para trocar o visual: monte um tema no tweakcn.com,
+   copie o bloco :root e substitua só estas variáveis.
+   ========================================================= */
+:root{
+  --background:#2B0042;      /* roxo Vivo profundo */
+  --background-2:#1C002C;
+  --foreground:#F7F1FB;
+  --muted-foreground:#C3A8D6;
+  --primary:#660099;         /* roxo Vivo */
+  --accent:#E6007E;          /* magenta Vivo */
+  --fiber:#B98BDB;
+  --card:#FFFFFF;
+  --card-foreground:#252423;
+  --card-muted:#605E5C;
+  --border:#E1DFDD;
+  --surface:#F3F2F1;         /* mesmo fundo do painel */
+  --ring:#F2A7D3;
+  --radius:10px;
+  --font-sans:"Schibsted Grotesk","Segoe UI",system-ui,sans-serif;
+  --ease-out:cubic-bezier(0.2,0,0,1);
+  --shadow-card:
+    0 0 0 1px oklch(0 0 0 / 0.06),
+    0 1px 2px -1px oklch(0 0 0 / 0.10),
+    0 12px 32px -8px oklch(0.15 0.1 310 / 0.45);
+}
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%}
+html{-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale}
+body{
+  font-family:var(--font-sans);color:var(--foreground);
+  background:radial-gradient(120% 90% at 0% 70%, #3E0060 0%, var(--background) 45%, var(--background-2) 100%);
+  min-height:100vh;min-height:100dvh;overflow-x:hidden;
+}
+canvas#fibras{position:fixed;inset:0;width:100%;height:100%;display:block;pointer-events:none}
+
+.capa{
+  position:relative;min-height:100vh;min-height:100dvh;
+  display:grid;grid-template-columns:minmax(0,1fr) minmax(0,560px);
+  grid-template-rows:auto 1fr auto;column-gap:clamp(32px,6vw,96px);
+  padding:clamp(20px,3vw,36px) clamp(20px,5vw,72px);
+}
+.topo{grid-column:1/-1;display:flex;align-items:center;gap:14px}
+.marca{font-weight:800;font-size:1.5rem;letter-spacing:-0.03em;line-height:1}
+.sep{width:1px;height:20px;background:rgb(255 255 255 / 0.3)}
+.topo small{font-size:0.8125rem;color:var(--muted-foreground)}
+
+.texto{align-self:center;max-width:34rem;padding:48px 0}
+h1{
+  margin:0;font-weight:800;line-height:0.95;letter-spacing:-0.035em;
+  font-size:clamp(3rem,6.6vw,6rem);text-wrap:balance;
+}
+h1 span{display:block}
+.desc{margin:24px 0 0;font-size:1.125rem;line-height:1.55;color:var(--muted-foreground);max-width:30rem;text-wrap:pretty}
+
+.base{margin-top:32px;display:flex;flex-wrap:wrap;gap:28px 40px}
+.base div{min-width:0}
+.base b{display:block;font-size:2rem;font-weight:700;letter-spacing:-0.02em;font-variant-numeric:tabular-nums;line-height:1.1}
+.base span{font-size:0.8125rem;color:var(--muted-foreground)}
+.base .sem{font-size:0.9375rem;color:var(--muted-foreground);line-height:1.5}
+.base .sem a{color:var(--foreground)}
+.ref{margin-top:14px;font-size:0.8125rem;color:var(--muted-foreground);font-variant-numeric:tabular-nums}
+.ref i{font-style:normal;display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--accent);margin-right:8px;vertical-align:1px;box-shadow:0 0 0 0 rgb(230 0 126 / 0.6);animation:pulso 2.4s linear infinite}
+@keyframes pulso{0%{box-shadow:0 0 0 0 rgb(230 0 126 / 0.55)}70%,100%{box-shadow:0 0 0 9px rgb(230 0 126 / 0)}}
+
+/* ---------- janelas ---------- */
+.janelas{align-self:center;display:flex;flex-direction:column;gap:18px;padding:24px 0;perspective:1200px}
+.janela{
+  --rx:0deg;--ry:0deg;--mx:50%;--my:50%;
+  position:relative;display:grid;grid-template-columns:minmax(0,1fr) 172px;gap:18px;align-items:center;
+  text-decoration:none;color:var(--card-foreground);background:var(--card);
+  border:1px solid transparent;border-radius:calc(var(--radius) + 6px);padding:16px 16px 16px 22px;
+  box-shadow:var(--shadow-card);
+  transform:rotateX(var(--rx)) rotateY(var(--ry));
+  transform-style:preserve-3d;
+  transition-property:transform,scale,box-shadow;transition-duration:250ms;transition-timing-function:var(--ease-out);
+  -webkit-tap-highlight-color:transparent;outline:none;
+}
+.janela::after{ /* brilho que segue o ponteiro */
+  content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;opacity:0;
+  background:radial-gradient(260px circle at var(--mx) var(--my), rgb(102 0 153 / 0.08), transparent 60%);
+  transition:opacity 200ms ease-out;
+}
+.janela:active{scale:0.96;transition-duration:150ms}
+.janela:focus-visible{box-shadow:var(--shadow-card),0 0 0 3px var(--background),0 0 0 6px var(--ring)}
+@media (hover:hover){.janela:hover::after{opacity:1}}
+.janela h2{margin:0;font-size:1.25rem;font-weight:700;letter-spacing:-0.01em;line-height:1.2}
+.janela p{margin:6px 0 0;font-size:0.875rem;line-height:1.45;color:var(--card-muted);text-wrap:pretty}
+.janela .dado{margin-top:12px;font-size:0.8125rem;color:var(--primary);font-weight:600;font-variant-numeric:tabular-nums;min-height:1.2em}
+.janela .dado:empty{display:none}
+.janela .dado.alerta{color:var(--accent)}
+
+/* miniaturas das páginas, desenhadas no mesmo estilo do painel */
+.mini{
+  height:112px;border-radius:var(--radius);background:var(--surface);overflow:hidden;position:relative;
+  box-shadow:inset 0 0 0 1px oklch(0 0 0 / 0.06);padding:8px;display:flex;flex-direction:column;gap:5px;
+  transform:translateZ(24px);
+}
+.mini .kp{display:grid;grid-template-columns:repeat(3,1fr);gap:4px}
+.mini .kp i{height:20px;background:#fff;border-top:2px solid var(--primary)}
+.mini .kp i:nth-child(3){border-top-color:var(--accent)}
+.mini .gr{flex:1;display:grid;grid-template-columns:1.2fr 1fr;gap:4px}
+.mini .gr>div{background:#fff;padding:5px;display:flex;flex-direction:column;gap:3px;justify-content:flex-end}
+.mini .br{height:5px;background:var(--primary);border-radius:0 2px 2px 0;transform-origin:left;transition:scale 450ms var(--ease-out)}
+.mini .col{display:flex;align-items:flex-end;gap:3px;height:100%}
+.mini .col i{flex:1;background:var(--primary);transform-origin:bottom;transition:scale 450ms var(--ease-out)}
+.mini .col i:last-child{background:var(--accent)}
+.mini .tb{background:#fff;flex:1;display:flex;flex-direction:column}
+.mini .ln{height:12px;border-bottom:1px solid var(--border);display:flex;gap:6px;align-items:center;padding:0 5px}
+.mini .ln u{height:4px;background:#D9CCE3;border-radius:2px;text-decoration:none}
+.mini .ln.h u{background:var(--accent)}
+.mini .ln.h{background:#FCE6F2}
+.mini .cab{background:var(--primary);height:12px}
+.mini .ss{font-size:9px;line-height:1;color:var(--card-muted);font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;letter-spacing:0}
+@media (hover:hover){
+  .janela:hover .mini .br{scale:var(--g,1) 1}
+  .janela:hover .mini .col i{scale:1 var(--g,1)}
+}
+
+.rodape{grid-column:1/-1;font-size:0.75rem;color:var(--muted-foreground);display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
+
+/* ---------- entrada (uma vez) ---------- */
+.entra{opacity:0;filter:blur(4px);translate:0 12px}
+.pronto .entra{opacity:1;filter:blur(0);translate:0 0;transition:opacity 300ms ease-out,filter 300ms ease-out,translate 300ms ease-out;transition-delay:var(--d,0ms)}
+
+/* ---------- expansão ao clicar ---------- */
+.expande{
+  position:fixed;z-index:50;background:var(--surface);border-radius:calc(var(--radius) + 6px);
+  transition-property:top,left,width,height,border-radius;transition-duration:450ms;transition-timing-function:var(--ease-out);
+  overflow:hidden;
+}
+.expande .barra{height:48px;background:var(--primary);opacity:0;transition:opacity 250ms ease-out 200ms;display:flex;align-items:center;padding:0 16px;color:#fff;font-weight:600;gap:14px}
+.expande.cheio .barra{opacity:1}
+
+@media (max-width:900px){
+  .capa{grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto auto auto}
+  .texto{padding:40px 0 8px}
+  .janelas{padding:24px 0 40px}
+}
+@media (max-width:480px){
+  .janela{grid-template-columns:minmax(0,1fr);padding:16px}
+  .mini{display:none}
+  .base{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+  .base b{font-size:1.625rem}
+}
+@media (prefers-reduced-motion:reduce){
+  .entra{filter:none;translate:none}
+  .pronto .entra{transition:opacity 200ms linear}
+  .janela{transform:none!important}
+  .ref i{animation:none}
+}
+
+/* ---------- acesso ---------- */
+.lado{align-self:center;padding:24px 0;min-width:0}
+.lado .janelas{padding:0}
+[hidden]{display:none!important}
+.acesso{background:var(--card);color:var(--card-foreground);border-radius:calc(var(--radius) + 6px);box-shadow:var(--shadow-card);padding:28px;max-width:420px;margin-left:auto}
+.acesso h2{margin:0;font-size:1.375rem;font-weight:700;letter-spacing:-0.01em}
+.acesso p{margin:8px 0 0;font-size:0.9375rem;line-height:1.5;color:var(--card-muted);text-wrap:pretty;overflow-wrap:anywhere}
+.acesso label{display:block;margin-top:16px;font-size:0.8125rem;font-weight:600}
+.acesso input{display:block;width:100%;margin-top:6px;height:44px;padding:0 12px;font:inherit;font-size:1rem;font-weight:400;color:inherit;background:#fff;border:1px solid #8A8886;border-radius:6px;outline:none}
+.acesso input:focus-visible{border-color:var(--primary);box-shadow:0 0 0 3px rgb(102 0 153 / 0.18)}
+.acesso .bt{width:100%;height:44px;margin-top:20px;border:0;border-radius:6px;background:var(--primary);color:#fff;font:inherit;font-weight:600;cursor:pointer}
+.acesso .bt:hover{background:#4a0070}.acesso .bt:disabled{opacity:.6;cursor:default}
+.acesso .lk,.topo .lk{border:0;background:none;padding:6px 0;font:inherit;font-size:0.875rem;color:var(--primary);cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+.acesso .pe{margin-top:12px;display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.acesso .msg{color:#A3005A;font-weight:600;font-size:0.875rem}.acesso .msg.ok{color:#0B6A0B}
+.acesso .msg:empty{display:none}
+.topo .quem{margin-left:auto;display:flex;gap:14px;align-items:center;font-size:0.8125rem;color:var(--muted-foreground);min-width:0}
+.topo .quem span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.topo .lk{color:var(--foreground);white-space:nowrap}
+@media (max-width:900px){.acesso{margin:0 0 40px;max-width:none}}
+</style>
+</head>
+<body>
+<canvas id="fibras" aria-hidden="true"></canvas>
+
+<main class="capa">
+  <header class="topo entra" style="--d:0ms">
+    <span class="marca">vivo</span><span class="sep"></span><small id="regional"></small><div class="quem" id="quem" hidden><span id="email"></span><button class="lk" id="gerir" hidden>Acessos</button><button class="lk" id="sair">Sair</button></div>
+  </header>
+
+  <section class="texto">
+    <h1 class="entra" style="--d:100ms"><span>Atividades</span><span>do Dia</span></h1>
+    <p class="desc entra" style="--d:200ms">Produção por técnico, tempo médio de execução e o que ainda não foi iniciado, por ES, cidade e AT.</p>
+    <div class="entra" style="--d:300ms">
+      <div class="base" id="base"></div>
+      <div class="ref" id="ref" hidden><i></i><span></span></div>
+    </div>
+  </section>
+
+  <div class="lado entra" style="--d:300ms">
+    <section class="acesso" id="cartao" hidden></section>
+    <nav class="janelas" id="janelas" aria-label="Telas do painel" hidden>
+    <a class="janela" href="painel.html#pu">
+      <div>
+        <h2>PU</h2>
+        <p>Ordens concluídas por técnico, distribuição da produção e motivos de não conclusão.</p>
+        <div class="dado" id="dPu"></div>
+      </div>
+      <div class="mini" aria-hidden="true"><div class="kp"><i></i><i></i><i></i></div><div class="gr"><div><div class="col"><i style="height:30%;--g:1.3"></i><i style="height:66%;--g:0.85"></i><i style="height:95%;--g:0.9"></i><i style="height:78%;--g:1.1"></i><i style="height:44%;--g:0.7"></i><i style="height:20%;--g:1.2"></i></div></div><div><div class="br" style="width:92%;--g:0.82"></div><div class="br" style="width:70%;--g:1.12"></div><div class="br" style="width:55%;--g:0.9"></div><div class="br" style="width:38%;--g:1.2"></div><div class="br" style="width:24%;--g:0.75"></div></div></div></div>
+    </a>
+    <a class="janela" href="painel.html#tme">
+      <div>
+        <h2>TME</h2>
+        <p>Tempo médio de execução por tipo de atividade, hora de início, região e técnico.</p>
+        <div class="dado" id="dTme"></div>
+      </div>
+      <div class="mini" aria-hidden="true"><div class="kp"><i></i><i></i><i></i></div><div class="gr"><div><div class="br" style="width:92%;--g:0.82"></div><div class="br" style="width:70%;--g:1.12"></div><div class="br" style="width:55%;--g:0.9"></div><div class="br" style="width:38%;--g:1.2"></div><div class="br" style="width:24%;--g:0.75"></div></div><div><div class="col"><i style="height:35%;--g:1.3"></i><i style="height:80%;--g:0.85"></i><i style="height:92%;--g:1.05"></i><i style="height:60%;--g:0.9"></i><i style="height:48%;--g:0.7"></i></div></div></div></div>
+    </a>
+    <a class="janela" href="painel.html#nao-iniciadas">
+      <div>
+        <h2>Não iniciadas</h2>
+        <p>Ordens que ainda não começaram, com a janela, a fila e a lista completa.</p>
+        <div class="dado alerta" id="dNi"></div>
+      </div>
+      <div class="mini" aria-hidden="true"><div class="tb"><div class="cab"></div><div class="ln h"><u style="width:38%"></u><u style="width:18%"></u></div><div class="ln h"><u style="width:30%"></u><u style="width:22%"></u></div><div class="ln "><u style="width:34%"></u><u style="width:16%"></u></div><div class="ln "><u style="width:26%"></u><u style="width:20%"></u></div><div class="ln "><u style="width:32%"></u><u style="width:14%"></u></div><div class="ln "><u style="width:22%"></u><u style="width:24%"></u></div></div></div>
+    </a>
+    </nav>
+  </div>
+
+  <footer class="rodape entra" style="--d:600ms">
+    <span id="notaPe"></span>
+    <span>Desenvolvido e atualizado por: Rafael Lopes</span>
+  </footer>
+</main>
+
+<script src="firebase-app-compat.js"></script>
+<script src="firebase-auth-compat.js"></script>
+<script src="firebase-firestore-compat.js"></script>
+<script src="config.js"></script>
+<script src="base.js"></script>
+<script src="acesso.js"></script>
+<script>
+/* ================= Situação do acesso ================= */
+const fmt = n => n.toLocaleString('pt-BR');
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+let RESUMO = null, vendoBase = false;
+document.title = NOME_SITE; $('#regional').textContent = NOME_REGIONAL;
+$('#notaPe').textContent = MODO==='local' ? 'Modo de conferência: aberto do computador, sem login.' : 'Acesso restrito a pessoas liberadas pelo gestor.';
+$('#sair').onclick = () => Acesso.sair();
+$('#gerir').onclick = () => { location.href = 'painel.html#acessos'; };
+
+
+function cartao(s, modo){
+  const c = $('#cartao'), msg = '<p class="msg" role="alert"></p>';
+  const diz = (t, ok) => { const m = c.querySelector('.msg'); m.textContent = t; m.classList.toggle('ok', !!ok); };
+  const tenta = (bt, f) => async () => { bt.disabled = true; try{ await f(); }catch(e){ diz(erroPt(e)); } bt.disabled = false; };
+  if(s.estado==='fora'){
+    const novo = modo==='novo';
+    c.innerHTML = `<h2>${novo?'Criar cadastro':'Entrar'}</h2>${novo?'<p>Depois do cadastro, o gestor precisa liberar o seu acesso.</p>':''}
+      <form>${novo?'<label>Nome<input name="nome" autocomplete="name" maxlength="80" required></label>':''}
+      <label>E-mail<input name="email" type="email" autocomplete="email" required></label>
+      <label>Senha<input name="senha" type="password" autocomplete="${novo?'new-password':'current-password'}" minlength="6" required></label>
+      ${msg}<button class="bt">${novo?'Cadastrar':'Entrar'}</button></form>
+      <div class="pe"><button class="lk" id="troca">${novo?'Já tenho cadastro':'Criar cadastro'}</button>${novo?'':'<button class="lk" id="esq">Esqueci a senha</button>'}</div>`;
+    const f = c.querySelector('form'), bt = f.querySelector('.bt');
+    f.onsubmit = e => { e.preventDefault(); diz(''); tenta(bt, () => novo ? Acesso.cadastrar(f.nome.value.trim() || f.email.value.split('@')[0], f.email.value.trim(), f.senha.value) : Acesso.entrar(f.email.value.trim(), f.senha.value))(); };
+    $('#troca').onclick = () => { cartao(s, novo?'':'novo'); montarFibras(); };
+    if(!novo) $('#esq').onclick = async () => { if(!f.email.value.trim()) return diz('Preencha o e-mail acima para receber o link.'); try{ await Acesso.esqueci(f.email.value.trim()); diz('Se houver cadastro, o link para trocar a senha chega nesse e-mail.', true); }catch(e){ diz(erroPt(e)); } };
+  } else if(s.estado==='pendente' || s.estado==='verificar'){
+    const g = s.estado==='verificar', falta = !s.user.emailVerified;
+    c.innerHTML = `<h2>${g?'Confirme o e-mail do gestor':'Aguardando liberação'}</h2>
+      <p>${g?`Enviamos um link para ${esc(s.user.email)}. Abra o link e volte aqui para entrar como gestor.`:'Seu cadastro foi recebido. Esta tela abre sozinha assim que o gestor liberar o acesso.'}</p>
+      ${!g&&falta?`<p>Confirme também o seu e-mail pelo link enviado para ${esc(s.user.email)}. Isso ajuda o gestor a reconhecer você.</p>`:''}
+      ${msg}${falta?'<button class="bt" id="ja">Já confirmei o e-mail</button><div class="pe"><button class="lk" id="re">Reenviar o link</button></div>':''}`;
+    if(falta){
+      $('#ja').onclick = tenta($('#ja'), async () => { if(!await Acesso.conferirEmail()) diz('O e-mail ainda não aparece como confirmado. Abra o link que enviamos e tente de novo.'); });
+      $('#re').onclick = tenta($('#re'), async () => { await Acesso.reenviar(); diz('Link reenviado. Confira também a caixa de spam.', true); });
+    }
+  } else {
+    const t = {recusado:['Acesso não liberado','O gestor não liberou este cadastro. Fale com ele se achar que foi engano.'],
+      semconfig:['Falta configurar o login','Cole os dados do Firebase no arquivo config.js, como explica o LEIA-ME. Até lá o painel fica fechado.'],
+      erro:['Não foi possível verificar o acesso', erroPt(s.erro)]}[s.estado];
+    c.innerHTML = `<h2>${t[0]}</h2><p>${esc(t[1])}</p>`;
+  }
+}
+
+function preencher(meta){
+  const base = $('#base'), r = RESUMO = meta && meta.resumo, ref = $('#ref');
+  if(!r){ base.innerHTML = '<p class="sem">Nenhuma base carregada ainda.</p>'; ref.hidden = true; return; }
+  base.innerHTML =
+    `<div><b>${fmt(r.total)}</b><span>ordens de cliente</span></div>` +
+    `<div><b>${r.pu==null?'–':r.pu.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2})}</b><span>concluídas por técnico</span></div>` +
+    `<div><b>${hhmm(r.tme)}</b><span>tempo médio de execução</span></div>`;
+  const d = new Date(meta.ref), p = n => String(n).padStart(2,'0');
+  ref.hidden = false; ref.querySelector('span').textContent = `Base de ${p(d.getDate())}/${p(d.getMonth()+1)}/${d.getFullYear()} às ${p(d.getHours())}:${p(d.getMinutes())}`;
+  $('#dPu').textContent = `${fmt(r.concluidas)} concluídas por ${fmt(r.tecnicos)} técnicos`;
+  $('#dTme').textContent = `${hhmm(r.tme)} por ordem concluída`;
+  $('#dNi').textContent = `${fmt(r.ni)} não iniciadas, ${fmt(r.venc)} com janela vencida`;
+  montarFibras();
+}
+
+/* ================= Entrada ================= */
+const REDUZ = matchMedia('(prefers-reduced-motion: reduce)').matches;
+requestAnimationFrame(()=>requestAnimationFrame(()=>document.body.classList.add('pronto')));
+
+/* ================= Fibras (canvas) =================
+   Uma OLT fora da tela à esquerda manda luz por fibras até cada janela.
+   Pulsos que param no meio do caminho e piscam em magenta são as não iniciadas:
+   a proporção deles segue o % de ordens não iniciadas, quando há base. */
+const cv = $('#fibras'), cx = cv.getContext('2d');
+const janelas = [...document.querySelectorAll('.janela')];
+const alvos = () => $('#janelas').hidden ? ($('#cartao').hidden ? [] : [$('#cartao')]) : janelas;
+let W=0, H=0, DPR=1, fibras=[], pulsos=[], inicio=performance.now();
+const ponteiro = {x:-9999, y:-9999};
+let foco = -1; // janela sob o ponteiro
+
+function rnd(a,b){ return a + Math.random()*(b-a); }
+
+function montarFibras(){
+  DPR = Math.min(window.devicePixelRatio||1, 2);
+  W = innerWidth; H = innerHeight;
+  cv.width = W*DPR; cv.height = H*DPR; cx.setTransform(DPR,0,0,DPR,0,0);
+  const estreito = W <= 900;
+  // a OLT fica fora da tela, embaixo: as fibras sobem até as janelas sem cruzar o texto
+  const ox = estreito ? W + 40 : W*0.34, oy = estreito ? H*0.12 : H + 40;
+  fibras = [];
+  alvos().forEach((j,ji)=>{
+    const r = j.getBoundingClientRect();
+    const alvoX = estreito ? r.right - 2 : r.left + 2, alvoY = r.top + r.height/2;
+    const n = estreito ? 7 : 11;
+    for(let i=0;i<n;i++){
+      const ty = alvoY + (i-(n-1)/2) * (Math.min(r.height,160)*0.07);
+      fibras.push({
+        j: ji,
+        p0:{x:ox, y:oy + rnd(-10,10)},
+        c1:{x:ox + rnd(-30,30), y:oy - (oy-ty)*rnd(0.45,0.65)},
+        c2:{x:estreito ? alvoX + rnd(14,22) : alvoX - rnd(90,160), y:ty + rnd(-20,20)},
+        p3:{x:alvoX, y:ty},
+        w: rnd(0.6,1.3),
+        a: rnd(0.10,0.22)
+      });
+    }
+  });
+  // fibras de ambiente, que seguem para fora da tela
+  const amb = estreito ? 8 : 16;
+  for(let i=0;i<amb;i++){
+    const ex = W + 40, ey = rnd(-H*0.1, H*0.9);
+    fibras.push({
+      j:-1,
+      p0:{x:ox, y:oy + rnd(-14,14)},
+      c1:{x:ox + rnd(-60,60), y:H*rnd(0.55,0.8)},
+      c2:{x:W*rnd(0.6,0.9), y:ey + rnd(-160,160)},
+      p3:{x:ex, y:ey},
+      w: rnd(0.4,0.9), a: rnd(0.04,0.09)
+    });
+  }
+  // pulsos
+  const pctTravado = RESUMO && RESUMO.total ? Math.min(0.6, Math.max(0.08, RESUMO.ni/RESUMO.total)) : 0.22;
+  pulsos = [];
+  const qtd = estreito ? 26 : 48;
+  for(let i=0;i<qtd;i++) pulsos.push(novoPulso(true, pctTravado));
+  montarFibras.pct = pctTravado;
+}
+
+function novoPulso(espalhar, pct){
+  const f = Math.floor(Math.random()*fibras.length);
+  const travado = fibras[f].j >= 0 && Math.random() < pct;
+  return {
+    f, t: espalhar ? Math.random() : 0,
+    v: rnd(0.0016, 0.0042),
+    travado, para: rnd(0.35, 0.85), fase: rnd(0, Math.PI*2), vida: 0
+  };
+}
+
+function ponto(f, t, out){
+  // bezier cúbica + desvio suave perto do ponteiro
+  const u = 1-t;
+  let x = u*u*u*f.p0.x + 3*u*u*t*f.c1.x + 3*u*t*t*f.c2.x + t*t*t*f.p3.x;
+  let y = u*u*u*f.p0.y + 3*u*u*t*f.c1.y + 3*u*t*t*f.c2.y + t*t*t*f.p3.y;
+  const dx = x - ponteiro.x, dy = y - ponteiro.y, d2 = dx*dx + dy*dy;
+  if(d2 < 22500){ // 150px
+    const k = (1 - Math.sqrt(d2)/150) * 18 * Math.sin(Math.PI*t);
+    const d = Math.sqrt(d2) || 1;
+    x += dx/d*k; y += dy/d*k;
+  }
+  out.x = x; out.y = y; return out;
+}
+
+const P = {x:0,y:0};
+function desenhar(agora){
+  const prog = REDUZ ? 1 : Math.min(1, (agora - inicio)/1400);   // fibras acendem uma vez
+  const e = 1 - Math.pow(1-prog, 3);
+  cx.clearRect(0,0,W,H);
+  cx.lineCap = 'round';
+
+  // fibras
+  for(const f of fibras){
+    const ativo = f.j >= 0 && f.j === foco;
+    cx.beginPath();
+    const passos = 48, lim = Math.floor(passos*e);
+    for(let s=0;s<=lim;s++){ ponto(f, s/passos, P); s ? cx.lineTo(P.x,P.y) : cx.moveTo(P.x,P.y); }
+    cx.strokeStyle = ativo ? `rgba(242,167,211,${Math.min(0.55,f.a*2.6)})` : `rgba(185,139,219,${f.a})`;
+    cx.lineWidth = ativo ? f.w + 0.4 : f.w;
+    cx.stroke();
+  }
+  if(prog < 1 && !REDUZ){ requestAnimationFrame(desenhar); desenharPulsos(agora, prog); return; }
+  desenharPulsos(agora, 1);
+  if(!REDUZ) requestAnimationFrame(desenhar);
+}
+
+function desenharPulsos(agora, prog){
+  if(prog < 0.7) return;
+  cx.globalCompositeOperation = 'lighter';
+  for(let i=0;i<pulsos.length;i++){
+    const p = pulsos[i], f = fibras[p.f];
+    const ativo = f.j >= 0 && f.j === foco;
+    if(!(p.travado && p.t >= p.para)) p.t += p.v * (ativo ? 2.2 : 1);
+    if(p.travado && p.t >= p.para){
+      p.t = p.para; p.vida++;
+      ponto(f, p.t, P);
+      const b = 0.5 + 0.5*Math.sin(agora/520 + p.fase);
+      const r = 2.2 + b*2.2;
+      const g = cx.createRadialGradient(P.x,P.y,0,P.x,P.y,r*4);
+      g.addColorStop(0, `rgba(230,0,126,${0.55+0.35*b})`); g.addColorStop(1,'rgba(230,0,126,0)');
+      cx.fillStyle = g; cx.beginPath(); cx.arc(P.x,P.y,r*4,0,Math.PI*2); cx.fill();
+      cx.fillStyle = '#FFD3EA'; cx.beginPath(); cx.arc(P.x,P.y,1.4,0,Math.PI*2); cx.fill();
+      if(p.vida > 900) pulsos[i] = novoPulso(false, montarFibras.pct);  // ~15 s e libera
+      continue;
+    }
+    if(p.t >= 1){ pulsos[i] = novoPulso(false, montarFibras.pct); continue; }
+    // cauda
+    for(let k=0;k<7;k++){
+      const tt = p.t - k*0.006; if(tt < 0) break;
+      ponto(f, tt, P);
+      const al = (1 - k/7) * (f.j >= 0 ? 0.9 : 0.45);
+      cx.fillStyle = `rgba(236,214,250,${al})`;
+      cx.beginPath(); cx.arc(P.x,P.y, (k ? 1.1 : 1.7)*(ativo?1.2:1), 0, Math.PI*2); cx.fill();
+    }
+  }
+  cx.globalCompositeOperation = 'source-over';
+}
+
+function iniciarFibras(){
+  montarFibras();
+  if(REDUZ){ desenhar(performance.now()); return; }
+  requestAnimationFrame(desenhar);
+}
+let tRes; addEventListener('resize', ()=>{ clearTimeout(tRes); tRes = setTimeout(()=>{ montarFibras(); if(REDUZ) desenhar(performance.now()); }, 120); });
+// aguarda a fonte e a entrada para medir as janelas no lugar certo
+(document.fonts ? document.fonts.ready : Promise.resolve()).then(()=>setTimeout(iniciarFibras, 60));
+addEventListener('scroll', ()=>{ clearTimeout(tRes); tRes = setTimeout(montarFibras, 80); }, {passive:true});
+
+/* ================= Janelas: inclinação, brilho e abertura ================= */
+const podeHover = matchMedia('(hover: hover)').matches;
+addEventListener('pointermove', e => { ponteiro.x = e.clientX; ponteiro.y = e.clientY; }, {passive:true});
+document.addEventListener('pointerleave', ()=>{ ponteiro.x = ponteiro.y = -9999; });
+
+janelas.forEach((j, i) => {
+  if(podeHover && !REDUZ){
+    j.addEventListener('pointermove', e => {
+      const r = j.getBoundingClientRect();
+      const px = (e.clientX - r.left)/r.width, py = (e.clientY - r.top)/r.height;
+      j.style.setProperty('--ry', ((px-0.5)*8).toFixed(2)+'deg');
+      j.style.setProperty('--rx', ((0.5-py)*6).toFixed(2)+'deg');
+      j.style.setProperty('--mx', (px*100).toFixed(1)+'%');
+      j.style.setProperty('--my', (py*100).toFixed(1)+'%');
+    });
+  }
+  j.addEventListener('pointerenter', ()=>{ foco = i; });
+  j.addEventListener('pointerleave', ()=>{ foco = -1; j.style.setProperty('--rx','0deg'); j.style.setProperty('--ry','0deg'); });
+  j.addEventListener('focus', ()=>{ foco = i; });
+  j.addEventListener('blur', ()=>{ foco = -1; });
+
+  j.addEventListener('click', e => {
+    if(e.metaKey || e.ctrlKey || e.shiftKey || e.button === 1) return; // nova aba: comportamento normal
+    if(REDUZ) return;
+    e.preventDefault();
+    const r = j.getBoundingClientRect();
+    const ov = document.createElement('div');
+    ov.className = 'expande';
+    ov.innerHTML = '<div class="barra"><span style="font-weight:800;font-size:22px;letter-spacing:-.03em">vivo</span><span></span></div>';
+    ov.querySelector('.barra span:last-child').textContent = NOME_SITE;
+    Object.assign(ov.style, {top:r.top+'px', left:r.left+'px', width:r.width+'px', height:r.height+'px'});
+    document.body.appendChild(ov);
+    ov.getBoundingClientRect();
+    Object.assign(ov.style, {top:'0px', left:'0px', width:innerWidth+'px', height:innerHeight+'px', borderRadius:'0px'});
+    ov.classList.add('cheio');
+    setTimeout(()=>{ location.href = j.getAttribute('href'); }, 430);
+  });
+});
+Acesso.observar(s => {
+  $('#quem').hidden = !s.user; $('#email').textContent = s.user ? s.user.email : ''; $('#gerir').hidden = !(s.estado==='liberado' && s.gestor && s.user);
+  const ok = s.estado==='liberado';
+  $('#janelas').hidden = !ok; $('#cartao').hidden = ok;
+  if(ok){
+    if(!vendoBase){ vendoBase = true; Acesso.observarBase(preencher, () => preencher(null)); }
+  } else { RESUMO = null; $('#base').innerHTML = ''; $('#ref').hidden = true; if(vendoBase && s.estado!=='erro'){ location.reload(); return; } cartao(s); }
+  requestAnimationFrame(montarFibras);
+});
+// ao voltar pelo botão do navegador, remove a camada de expansão
+addEventListener('pageshow', e => { if(e.persisted) document.querySelectorAll('.expande').forEach(x=>x.remove()); });
+</script>
+</body>
+</html>
