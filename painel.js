@@ -28,6 +28,7 @@ const P={}; for(const p in PF){P[p]={};for(const k in PF[p])P[p][k]=new Set()}
 let internas=false, tmStatus='c', semOrdem=false, TEC=new Map();
 let EXTRA=[]; // técnicos ativos na escala que não têm nenhuma ordem na base
 let equipe=true; // tabelas abertas por equipe (true) ou por região (false)
+let recAb=null; // célula clicada na tabela da abertura
 let recorte=null; // célula clicada na tabela de não iniciadas
 const GER={v:'nossos',reg:''}; // Gerência e, dentro do ABC, Norte ou Sul
 const abertos=new Set(['#puMotREAGENDAMENTO']);
@@ -81,7 +82,7 @@ function montarSlicers(){
   s.appendChild(so); so.querySelector('input').onchange=e=>{semOrdem=e.target.checked;render()};
   $('#chkInt').checked=internas; $('#selSt').value=tmStatus; $('#chkSem').checked=semOrdem;
   const l=document.createElement('button'); l.className='limpar'; l.textContent='Limpar filtros';
-  l.onclick=()=>{for(const k in F)F[k].clear();for(const p in P)for(const k in P[p])P[p][k].clear();internas=semOrdem=false;periodo=$('#selPer').value='';GER.v='nossos';GER.reg='';recorte=null;$('#selGer').value='nossos';$('#selReg').value='';$('#chkSem').checked=false;tmStatus='c';$('#chkInt').checked=false;$('#selSt').value='c';render()};
+  l.onclick=()=>{for(const k in F)F[k].clear();for(const p in P)for(const k in P[p])P[p][k].clear();internas=semOrdem=false;periodo=$('#selPer').value='';GER.v='nossos';GER.reg='';recorte=recAb=null;$('#selGer').value='nossos';$('#selReg').value='';$('#chkSem').checked=false;tmStatus='c';$('#chkInt').checked=false;$('#selSt').value='c';render()};
   s.appendChild(l);
 }
 function abrirPop(d,k){
@@ -107,8 +108,9 @@ function atualizarSlicers(){
   $('#slSt').hidden=PAG!=='tme'; $('#tgInt').hidden=!['tme','nao-iniciadas'].includes(PAG); $('#slPer').hidden=PAG!=='pu-consolidada';
   document.querySelectorAll('.slicer[data-k]').forEach(d=>d.hidden=(SL_FORA[PAG]||[]).includes(d.dataset.k)||(!APOIO.cad&&SL_EQ.includes(d.dataset.k))); $('#tgSem').hidden=PAG!=='abertura'; $('#slReg').hidden=GER.v!=='ABC';
   $('#chips').innerHTML=Object.keys(PF[PAG]).filter(k=>P[PAG][k].size).map(k=>`<span class="chip">${PF[PAG][k]}: ${esc([...P[PAG][k]].sort().map(v=>rotFiltro(k,v)).join(', '))} <button data-k="${k}" aria-label="Remover filtro">×</button></span>`).join('');
+  if(PAG==='abertura'&&recAb) $('#chips').innerHTML+=`<span class="chip">Recorte da tabela: ${esc(recAb.nome)} <button data-k="recAb" aria-label="Remover filtro">×</button></span>`;
   if(PAG==='nao-iniciadas'&&recorte) $('#chips').innerHTML+=`<span class="chip">Recorte da tabela: ${esc(recorte.nome)} <button data-k="recorte" aria-label="Remover filtro">×</button></span>`;
-  $('#chips').querySelectorAll('button').forEach(b=>b.onclick=()=>{if(b.dataset.k==='recorte')recorte=null;else P[PAG][b.dataset.k].clear();render()});
+  $('#chips').querySelectorAll('button').forEach(b=>b.onclick=()=>{if(b.dataset.k==='recorte')recorte=null;else if(b.dataset.k==='recAb')recAb=null;else P[PAG][b.dataset.k].clear();render()});
 }
 
 /* ================= Peças visuais ================= */
@@ -143,8 +145,8 @@ function aninhado(el,rows,k1,k2,s1,s2,un){
 }
 // cols: [título, função(linhas) -> [valor, texto, crítico]]; a primeira ganha a minibarra
 // abre por equipe (gerente, coordenador, supervisor) ou por região (ES, cidade, AT)
-function matriz(el,R,cols){
-  const eq=equipe&&!!APOIO.cad, nv=eq?['gte','coord','sup']:['es','cidade','at'], t=$(el), mx=Math.max(1e-9,...[...grupos(R,nv[0]).values()].map(rs=>cols[0][1](rs)[0]));
+function matriz(el,R,cols,soRegiao){
+  const eq=!soRegiao&&equipe&&!!APOIO.cad, nv=eq?['gte','coord','sup']:['es','cidade','at'], t=$(el), mx=Math.max(1e-9,...[...grupos(R,nv[0]).values()].map(rs=>cols[0][1](rs)[0]));
   const cel=(rs,pe)=>cols.map(([,f],i)=>{const [v,x,c]=f(rs);return `<td class="num ${c?'alerta':''}">${i||pe?'':`<span class="minibar" style="width:${v/mx*60}px"></span>`}${x}</td>`}).join('');
   const lin=(n,ch,nome,rs,fi)=>`<tr class="n${n}"><td>${fi?`<span class="exp" data-c="${esc(ch)}">${abertos.has(ch)?'▾':'▸'}</span>`:'<span class="exp"></span>'}${esc(nome)}</td>${cel(rs)}</tr>`;
   const ord=(rs,k)=>[...grupos(rs,k)].sort((a,b)=>cols[0][1](b[1])[0]-cols[0][1](a[1])[0]||b[1].length-a[1].length); let h='';
@@ -152,9 +154,9 @@ function matriz(el,R,cols){
     for(const [b,rb] of ord(ra,nv[1])){const c2=c1+'›'+b; h+=lin(2,c2,b,rb,true); if(!abertos.has(c2))continue;
       for(const [c,rc] of ord(rb,nv[2])) h+=lin(3,'',c,rc,false)}}
   t.innerHTML=`<thead><tr><th>${eq?'Gerente / Coordenador / Supervisor':'ES / Cidade / AT'}</th>${cols.map(c=>`<th class="num">${c[0]}</th>`).join('')}</tr></thead><tbody>${h}</tbody><tfoot><tr><td>Total</td>${cel(R,1)}</tr></tfoot>`;
-  t.querySelectorAll('.exp[data-c]').forEach(x=>x.onclick=()=>{const c=x.dataset.c;abertos.has(c)?abertos.delete(c):abertos.add(c);matriz(el,R,cols)});
+  t.querySelectorAll('.exp[data-c]').forEach(x=>x.onclick=()=>{const c=x.dataset.c;abertos.has(c)?abertos.delete(c):abertos.add(c);matriz(el,R,cols,soRegiao)});
   const h3=t.closest('.vis').querySelector('h3');
-  h3.innerHTML=(APOIO.cad?`<span class="modo"><button class="${eq?'on':''}" data-e="1">Por equipe</button><button class="${eq?'':'on'}" data-e="">Por região</button></span>`:'ES ▸ Cidade ▸ AT')+' <small>clique no ▸ para abrir</small>';
+  h3.innerHTML=(APOIO.cad&&!soRegiao?`<span class="modo"><button class="${eq?'on':''}" data-e="1">Por equipe</button><button class="${eq?'':'on'}" data-e="">Por região</button></span>`:'ES ▸ Cidade ▸ AT')+' <small>clique no ▸ para abrir</small>';
   h3.querySelectorAll('[data-e]').forEach(b=>b.onclick=()=>{equipe=!!b.dataset.e;render()});
 }
 // cols: [campo, título, numérico, formato]
@@ -288,11 +290,11 @@ function telaNI(){
 
 /* ================= Tela 4: Abertura de horário ================= */
 let abLista=[];
-const COLS_AB=[['nome','Técnico'],['id','ID'],['sit','Situação',0,v=>`<span class="tag ${v==='Não iniciou'||v==='Ativo sem ordem'?'cab':''}">${esc(v)}</span>`,null,r=>r.sit],['status','Status na escala'],['sup','Supervisor'],['coord','Coordenador'],['gte','Gerente'],['cidade','Cidade'],['v','Ordens',1,fmt],['ni','Não iniciadas',1,v=>v||''],['cur','Em curso',1,v=>v||''],['n','Não concluídas',1,v=>v||''],['ca','Canceladas',1,v=>v||''],['jan1','1ª janela'],['ini1','1º início'],['mot','Último motivo'],['bkt','Bucket']];
+const COLS_AB=[['nome','Técnico'],['id','ID'],['sit','Situação',0,v=>`<span class="tag ${v==='Não iniciou'||v==='Ativo sem ordem'?'cab':''}">${v==='ok'?'Já baixou':esc(v)}</span>`,null,r=>r.sit==='ok'?'Já baixou':r.sit],['status','Status na escala'],['sup','Supervisor'],['coord','Coordenador'],['gte','Gerente'],['cidade','Cidade'],['v','Ordens',1,fmt],['ni','Não iniciadas',1,v=>v||''],['cur','Em curso',1,v=>v||''],['n','Não concluídas',1,v=>v||''],['ca','Canceladas',1,v=>v||''],['jan1','1ª janela'],['ini1','1º início'],['mot','Último motivo'],['bkt','Bucket']];
 function linhaAb(t){
   const q=t.rs, ab=q.filter(r=>r.st!=='Cancelada'), n=f=>q.filter(f).length, top=k=>{const c=contar(q.filter(r=>r[k]),k)[0];return c?c[0]:''}, min=l=>l.filter(Boolean).sort()[0]||'';
   const nc=q.filter(nconc).sort((a,b)=>a.fim.localeCompare(b.fim)).pop();
-  return {id:t.id,nome:t.nome,rs:q.length?q:t.todas,sit:t.sit,status:escalaVale&&t.cad?t.cad.status:'',...(t.cad?{gte:t.cad.gte,coord:t.cad.coord,sup:t.cad.sup}:{gte:'(sem cadastro)',coord:'(sem cadastro)',sup:'(sem cadastro)'}),ger:t.ger||contar(q,'ger').map(x=>x[0]==='ABC'?'ABC '+(q.find(r=>r.ger==='ABC').reg):x[0])[0]||'',es:top('es'),cidade:top('cidade'),bkt:top('bkt'),v:q.length,
+  return {id:t.id,nome:t.nome,rs:q.length?q:t.todas,sit:t.sit,status:escalaVale&&t.cad?t.cad.status:'',...(t.cad?{gte:t.cad.gte,coord:t.cad.coord,sup:t.cad.sup}:{gte:q.length?q[0].gte:'(sem cadastro)',coord:'(sem cadastro)',sup:'(sem cadastro)'}),ger:t.ger||contar(q,'ger').map(x=>x[0]==='ABC'?'ABC '+(q.find(r=>r.ger==='ABC').reg):x[0])[0]||'',es:top('es'),cidade:top('cidade'),bkt:top('bkt'),v:q.length,
     ni:n(r=>r.st!=='Cancelada'&&!nconc(r)&&!EM_CURSO.test(r.st)),cur:n(r=>EM_CURSO.test(r.st)),n:n(nconc),ca:n(r=>r.st==='Cancelada'),
     jan1:min(ab.map(r=>r.janela)),ini1:min(q.filter(r=>nconc(r)||EM_CURSO.test(r.st)).map(r=>r.ini)),mot:nc?nc.mot||nc.ctx:''};
 }
@@ -315,6 +317,23 @@ function montarEquipe(){ // TEC e EXTRA a partir da base e do cadastro
     t.ger=ger+(rg?' '+rg:''); EXTRA.push({idt:t.id,tec:t.nome,cad:c,gte:c.gte,coord:c.coord,sup:c.sup,ger,reg:rg,es:v,cidade:v,at:v,nat:v,tipo:v,seg:v,rede:v,st:'',interna:false,fila:false,pts:0});
   }
 }
+// tabela da abertura: um técnico conta uma vez só, na equipe dele
+const COL_ABP=[['Técnicos',t=>true],['Já baixaram',t=>t.sit==='ok'],['Sem baixa',t=>t.sit!=='ok',1],['Não iniciou',t=>t.sit==='Não iniciou'],['Iniciou, sem baixa',t=>t.sit==='Iniciou, sem baixa'],['Só não concluída',t=>t.sit==='Só não concluída'],['Todas canceladas',t=>t.sit==='Todas canceladas'],['Ativo sem ordem',t=>t.sit==='Ativo sem ordem']];
+const abertosAb=new Set();
+const chaveAb=t=>t.gte+'›'+t.coord+'›'+t.sup+'›';
+function pivoAb(L){
+  $('#abPivoBox').hidden=!APOIO.cad; if(!APOIO.cad) return;
+  const fim=(a,b)=>/^\(/.test(a[0])-/^\(/.test(b[0])||a[0].localeCompare(b[0]);
+  const cels=(l,ch)=>COL_ABP.map(([,f,ruim],i)=>{const n=l.filter(f).length;return `<td class="${ruim&&n?'ruim':''}" ${n?`data-r="${esc(ch)}" data-j="${i}"`:''}>${n?fmt(n):i<3?'0':''}</td>`}).join('')+`<td>${pct(l.filter(COL_ABP[2][1]).length,l.length)}</td>`;
+  const bt=(ch,ab)=>`<button class="pm" data-f="${esc(ch)}" aria-label="Abrir ou fechar">${ab?'−':'+'}</button>`; let h='';
+  for(const [g,lg] of [...grupos(L,'gte')].sort(fim)){const ag=!abertosAb.has('x'+g); h+=`<tr class="p1"><td>${bt('x'+g,ag)}${esc(g)}</td>${cels(lg,g+'›')}</tr>`; if(!ag)continue;
+    for(const [c,lc] of [...grupos(lg,'coord')].sort(fim)){const k=g+'›'+c+'›', ac=abertosAb.has(k); h+=`<tr class="p2"><td>${c[0]==='('?'':bt(k,ac)}${esc(c)}</td>${cels(lc,k)}</tr>`; if(!ac)continue;
+      for(const [s,ls] of [...grupos(lc,'sup')].sort(fim)) h+=`<tr class="p3"><td>${esc(s)}</td>${cels(ls,k+s+'›')}</tr>`}}
+  const t=$('#abPivo'); t.innerHTML=`<thead><tr><th>Contagem de técnicos</th><th colspan="${COL_ABP.length+1}"></th></tr><tr><th>Gerente / Coordenador</th>${COL_ABP.map(c=>`<th>${c[0]}</th>`).join('')}<th>% sem baixa</th></tr></thead><tbody>${h}</tbody><tfoot><tr><td>Total Geral</td>${cels(L,'')}</tr></tfoot>`;
+  t.querySelectorAll('.pm').forEach(b=>b.onclick=()=>{const f=b.dataset.f;abertosAb.has(f)?abertosAb.delete(f):abertosAb.add(f);pivoAb(L)});
+  t.querySelectorAll('td[data-r]').forEach(c=>{const r=c.dataset.r,j=+c.dataset.j,ig=recAb&&recAb.r===r&&recAb.j===j; if(ig)c.classList.add('sel');
+    c.onclick=()=>{recAb=ig?null:{r,j,nome:[...r.split('›').filter(Boolean),COL_ABP[j][0]].join(' ▸ ')};render();if(recAb)$('#abLista').scrollIntoView({behavior:'smooth',block:'start'})}});
+}
 function telaAbertura(){
   const p=P.abertura, R=filtrados(), ids=new Set(R.map(r=>r.idt)), T=[...ids].map(i=>TEC.get(i)).filter(t=>semOrdem||esperado(t)), com=T.filter(esperado), Z=T.filter(t=>t.sit!=='ok').map(linhaAb), zc=com.filter(t=>t.sit!=='ok'), n=s=>Z.filter(t=>t.sit===s).length;
   kpis('#abKpis',[
@@ -326,6 +345,7 @@ function telaAbertura(){
     ['Sem ordem válida',fmt(n('Todas canceladas')+n('Ativo sem ordem')),`${fmt(n('Todas canceladas'))} só canceladas, ${fmt(n('Ativo sem ordem'))} ativos sem ordem`]]);
   $('#abNota').textContent=!APOIO.cad?'Sem o cadastro da equipe, a tela não sabe quem está de folga.':escalaVale?`Escala de ${diaEscala()}: folgas, faltas, férias e afastados não entram na conta. Quem não está no cadastro entra se tiver ordem.`:`A escala carregada é de ${diaEscala()} e a base é de outro dia. O status (folga, falta) não foi usado: carregue a escala do dia em Bases.`; $('#abNota').classList.toggle('alerta',!!APOIO.cad&&!escalaVale);
   const h=new Map(); com.filter(t=>t.sit==='ok').forEach(t=>{const f=t.rs.filter(conc).map(r=>r.fim).filter(Boolean).sort()[0]; if(!f)return; const k=String(Math.min(18,Math.max(8,+f.slice(0,2)))); h.set(k,(h.get(k)||0)+1)});
+  const todos=com.map(linhaAb); pivoAb(todos);
   let ac=0; const d=[...h].sort((a,b)=>a[0]-b[0]).map(([k,q])=>{ac+=q;return [k,rotHora(k),q,fmt(q),`${fmt(q)} técnicos fizeram a 1ª baixa. Até aqui: ${pct(ac,com.length)}`]});
   if(com.length) d.push(['x','Sem baixa',zc.length,fmt(zc.length),`${fmt(zc.length)} técnicos (${pct(zc.length,com.length)})`,true]);
   colunas('#abHora',d,null);
@@ -333,9 +353,10 @@ function telaAbertura(){
   barras('#abSit',contar(Z.filter(okB),'sit').map(([k,q])=>[k,q,fmt(q),`${fmt(q)} técnicos`]),p.sit);
   barras('#abBkt',contar(Z.filter(t=>t.bkt&&okS(t)),'bkt').slice(0,12).map(([k,q])=>[k,q,fmt(q),`${fmt(q)} técnicos`]),p.bktT);
   const sb=rs=>nTec(rs.filter(r=>TEC.get(r.idt).sit!=='ok'));
-  matriz('#abMat',R.filter(r=>!r.interna&&esperado(TEC.get(r.idt))),[['Sem baixa',rs=>{const v=sb(rs);return [v,fmt(v)]}],['Técnicos do dia',rs=>[0,fmt(nTec(rs))]],['% sem baixa',rs=>[0,pct(sb(rs),nTec(rs))]]]);
+  matriz('#abMat',R.filter(r=>!r.interna&&esperado(TEC.get(r.idt))),[['Sem baixa',rs=>{const v=sb(rs);return [v,fmt(v)]}],['Técnicos do dia',rs=>[0,fmt(nTec(rs))]],['% sem baixa',rs=>[0,pct(sb(rs),nTec(rs))]]],true);
   const q=$('#abBusca').value.trim().toLowerCase();
-  abLista=ordenar(Z.filter(t=>okB(t)&&okS(t)&&(!q||(t.nome+' '+t.id).toLowerCase().includes(q))),ordem.ab);
+  $('#abTit').textContent=recAb?recAb.nome:'Técnicos sem baixa produtiva';
+  abLista=ordenar((recAb?todos.filter(t=>COL_ABP[recAb.j][1](t)&&chaveAb(t).startsWith(recAb.r)):Z).filter(t=>okB(t)&&okS(t)&&(!q||(t.nome+' '+t.id).toLowerCase().includes(q))),ordem.ab);
   $('#abSub').textContent=`${fmt(abLista.length)} técnicos${nMais(abLista.length)} · clique para ver as ordens`;
   tabela('#abTab',COLS_AB,abLista,ordem.ab,subOs,telaAbertura);
 }
