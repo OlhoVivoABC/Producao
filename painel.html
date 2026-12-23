@@ -336,7 +336,8 @@ button:focus-visible,input:focus-visible,select:focus-visible,.marca:focus-visib
           <div class="bs"><button class="bt-ok" id="bsPt">Carregar tabela de PU</button><input type="file" id="bsPtArq" accept=".xlsx,.xlsm" hidden><span class="nota">Colunas ATIVIDADE ETA e PU. Vale até você trocar.</span></div>
           <div class="rolagem" style="max-height:calc(100vh - 230px)"><table class="tab" id="bsPtTab"></table></div></div>
         <div class="vis c7"><h3>Cadastro da equipe <small id="bsCdInfo"></small></h3>
-          <div class="bs"><button class="bt-ok" id="bsCd">Carregar cadastro</button><input type="file" id="bsCdArq" accept=".xlsx,.xlsm" hidden><span class="nota">Planilha ABERTURA DE HORÁRIO. Carregue todo dia para a tela de abertura saber quem está de folga. Celular e placa não são guardados.</span></div>
+          <div class="bs"><button class="bt-ok" id="bsCd">Carregar cadastro</button><input type="file" id="bsCdArq" accept=".xlsx,.xlsm" hidden><span class="nota">Planilha ABERTURA DE HORÁRIO. Carregue todo dia para a tela de abertura saber quem está de folga. Celular e placa não são guardados. A coluna EMPRESA diz de quem é a planilha (sem ela, vale ICOMON): cada empresa troca só as suas pessoas.</span></div>
+          <table class="tab" id="bsCdEmp"></table>
           <div class="bs"><span id="bsCdRes"></span><button class="lnk" id="bsFora" hidden>Exportar quem está fora</button></div>
           <div class="rolagem" style="max-height:calc(100vh - 270px)"><table class="tab" id="bsCdTab"></table></div></div>
       </div>
@@ -378,12 +379,12 @@ button:focus-visible,input:focus-visible,select:focus-visible,.marca:focus-visib
 <div class="aviso" id="aviso" role="status"></div>
 <div class="tip" id="tip"></div>
 
-<script src="firebase-app-compat.js?v=15"></script>
-<script src="firebase-auth-compat.js?v=15"></script>
-<script src="firebase-firestore-compat.js?v=15"></script>
-<script src="config.js?v=15"></script>
-<script src="base.js?v=15"></script>
-<script src="acesso.js?v=15"></script>
-<script src="painel.js?v=15"></script>
+<script src="firebase-app-compat.js?v=16"></script>
+<script src="firebase-auth-compat.js?v=16"></script>
+<script src="firebase-firestore-compat.js?v=16"></script>
+<script src="config.js?v=16"></script>
+<script src="base.js?v=16"></script>
+<script src="acesso.js?v=16"></script>
+<script src="painel.js?v=16"></script>
 </body>
 </html>

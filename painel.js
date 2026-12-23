@@ -324,7 +324,7 @@ function linhaAb(t){
     jan1:min(ab.map(r=>r.janela)),ini1:min(q.filter(r=>nconc(r)||EM_CURSO.test(r.st)).map(r=>r.ini)),mot:nc?nc.mot||nc.ctx:''};
 }
 // entra na conta: quem baixou, quem tem ordem e está ativo (ou fora do cadastro) e quem está ativo sem ordem
-const esperado=t=>t.sit==='ok'||(escalaVale&&t.cad&&!t.cad.manual?t.cad.status==='ATIVO'&&(t.rs.length>0||!/CABISTA/.test(t.cad.prod)):t.rs.length>0);
+const esperado=t=>t.sit==='ok'||(escalaVale&&t.cad&&!t.cad.manual&&t.cad.status?t.cad.status==='ATIVO'&&(t.rs.length>0||!/CABISTA/.test(t.cad.prod)):t.rs.length>0);
 const diaEscala=()=>new Date(APOIO.cad.ref).toLocaleDateString('pt-BR');
 let escalaVale=false;
 function montarEquipe(){ // TEC e EXTRA a partir da base e do cadastro
@@ -547,11 +547,26 @@ function fazerResumo(){
 }
 /* ---------- bases de apoio (gestor) ---------- */
 const DEF_APOIO={pontos:[COLS_PONTOS,['ativ','pu'],'Tabela de PU'],cad:[COLS_CADASTRO,['nome','sup','coord','gte'],'Cadastro da equipe']};
+// cada empresa tem a sua planilha: carregar a de uma troca só as pessoas dela. A data da escala é a da planilha que traz STATUS
+function juntarEmpresas(rows,x){
+  if(!chegou.cad) throw new Error('O cadastro atual ainda está abrindo. Espere alguns segundos e carregue de novo');
+  for(const r of rows) r.emp=String(r.emp||'').trim().toUpperCase()||EMPRESA_CADASTRO;
+  const C=APOIO.cad, novas=new Set(rows.map(r=>r.emp)), ficam=C?C.rows.filter(r=>!novas.has(r.emp)):[], partes={}, st=rows.some(r=>r.status);
+  for(const e of new Set(ficam.map(r=>r.emp))) partes[e]=(C.partes||{})[e]||{arquivo:C.arquivo,ref:C.ref,st:true};
+  for(const e of novas) partes[e]={arquivo:x.arquivo,ref:x.ref,st};
+  rows.unshift(...ficam); return metaCad(rows,partes);
+}
+function metaCad(rows,partes){ const p=Object.values(partes), m=(p.some(a=>a.st)?p.filter(a=>a.st):p).sort((a,b)=>b.ref-a.ref)[0]; return {ref:m.ref,arquivo:m.arquivo,linhas:rows.length,partes} }
+async function removerEmpresa(e){
+  const C=APOIO.cad, rows=C.rows.filter(r=>r.emp!==e); if(enviando||!rows.length||!confirm(`Tirar as ${C.rows.length-rows.length} pessoas da empresa ${e} do cadastro, para todos?`)) return;
+  const partes={}; for(const k of new Set(rows.map(r=>r.emp))) partes[k]=(C.partes||{})[k]||{arquivo:C.arquivo,ref:C.ref,st:true};
+  enviando=true; try{ const x=metaCad(rows,partes), bytes=await compactar(rows,Object.keys(COLS_CADASTRO)); await Acesso.gravarApoio('cad',x,bytes); usarApoio('cad',{...x,rows}); reaplicar(true); aviso('Empresa removida do cadastro') }catch(er){aviso(erroPt(er))} enviando=false;
+}
 async function carregarApoio(tipo,file){
   if(!GESTOR||enviando||!file) return; enviando=true; const [defs,ob,nome]=DEF_APOIO[tipo];
   try{
     aviso('Lendo '+nome.toLowerCase()+'…',true); const {rows,ref}=await lerXlsx(file,null,defs,ob);
-    const x={ref,arquivo:file.name,linhas:rows.length}, bytes=await compactar(rows,Object.keys(defs));
+    let x={ref,arquivo:file.name,linhas:rows.length}; if(tipo==='cad') x=juntarEmpresas(rows,x); const bytes=await compactar(rows,Object.keys(defs));
     await Acesso.gravarApoio(tipo,x,bytes); if(MODO==='local') chegouApoio(tipo,{...x,bytes},true);
     else {usarApoio(tipo,{...x,rows}); reaplicar(true)}
     aviso(nome+' carregada com sucesso');
@@ -634,16 +649,18 @@ function telaSem(){
 }
 function telaBases(){
   const q=d=>d?`${esc(d.arquivo)} · ${new Date(d.ref).toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'})}`:'Nenhum arquivo carregado', A=APOIO.pontos, C=APOIO.cad;
-  $('#bsPtInfo').textContent=q(A); $('#bsCdInfo').textContent=q(C);
+  $('#bsPtInfo').textContent=q(A); $('#bsCdInfo').textContent=C?`${fmt(C.rows.length)} pessoas`:'Nenhum arquivo carregado';
+  const em=C?[...grupos(C.rows,'emp')]:[]; $('#bsCdEmp').innerHTML=em.length?`<thead><tr><th>Empresa</th><th class="num">Pessoas</th><th>Planilha</th><th></th></tr></thead><tbody>${em.map(([e,r])=>`<tr><td>${esc(e)}</td><td class="num">${fmt(r.length)}</td><td>${q((C.partes||{})[e]||C)}</td><td>${em.length>1?`<button class="lnk" data-e="${esc(e)}">Remover</button>`:''}</td></tr>`).join('')}</tbody>`:'';
+  document.querySelectorAll('#bsCdEmp [data-e]').forEach(b=>b.onclick=()=>removerEmpresa(b.dataset.e));
   $('#bsPtTab').innerHTML=A?`<thead><tr><th>Atividade</th><th>Grupo</th><th class="num">PU</th></tr></thead><tbody>${[...new Map(A.rows.map(r=>[ativN(r.ativ),r])).values()].sort((a,b)=>a.grupo.localeCompare(b.grupo)||a.ativ.localeCompare(b.ativ)).map(r=>`<tr><td>${esc(r.ativ)}</td><td>${esc(r.grupo)}</td><td class="num">${fx(pontos(r.ativ))}</td></tr>`).join('')}</tbody>`:'';
   if(!C){$('#bsCdTab').innerHTML='';$('#bsCdRes').textContent='';return}
-  const at=r=>r.filter(x=>x.status==='ATIVO').length; let h='';
+  const at=r=>r.some(x=>x.status)?r.filter(x=>x.status==='ATIVO').length:'sem escala'; let h='';
   for(const [g,rg] of [...grupos(C.rows,'gte')].sort((a,b)=>a[0].localeCompare(b[0]))){h+=`<tr class="n1"><td>${esc(g)}</td><td class="num">${rg.length}</td><td class="num">${at(rg)}</td></tr>`;
     for(const [c,rc] of [...grupos(rg,'coord')].sort((a,b)=>a[0].localeCompare(b[0]))){h+=`<tr class="n2"><td>${esc(c)}</td><td class="num">${rc.length}</td><td class="num">${at(rc)}</td></tr>`;
       for(const [s,rs] of [...grupos(rc,'sup')].sort((a,b)=>a[0].localeCompare(b[0]))) h+=`<tr class="n3"><td>${esc(s)}</td><td class="num">${rs.length}</td><td class="num">${at(rs)}</td></tr>`}}
   $('#bsCdTab').innerHTML=`<thead><tr><th>Gerente / Coordenador / Supervisor</th><th class="num">Equipe</th><th class="num">Ativos no dia</th></tr></thead><tbody>${h}</tbody>`;
   const T=[...TEC.values()].filter(t=>t.rs.some(r=>r.ger==='ABC'||r.ger==='Mogi')), s=T.filter(t=>!t.cad||t.cad.manual);
-  $('#bsCdRes').textContent=`Empresa: ${[...new Set(C.rows.map(c=>c.emp))].join(', ')}. `+(T.length?`Na base do dia, ${fmt(T.length-s.length)} de ${fmt(T.length)} técnicos com ordem em ABC e Mogi estão no cadastro. Os outros ${fmt(s.length)} você completa na aba Sem cadastro.`:'');
+  $('#bsCdRes').textContent=(T.length?`Na base do dia, ${fmt(T.length-s.length)} de ${fmt(T.length)} técnicos com ordem em ABC e Mogi estão no cadastro. Os outros ${fmt(s.length)} você completa na aba Sem cadastro.`:'');
   $('#bsFora').hidden=!s.length; $('#bsFora').onclick=()=>csv([['nome','Técnico'],['id','ID técnico'],['login','Login'],['cidade','Cidade'],['q','Ordens']],s.map(t=>({nome:t.nome,id:t.id,login:(t.rs.find(r=>r.login)||{}).login||'',cidade:contar(t.rs,'cidade')[0][0],q:t.rs.length})),'tecnicos_fora_do_cadastro.csv');
 }
 async function carregarArquivo(file){
