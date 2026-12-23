@@ -150,7 +150,8 @@ function vincular(rows){
 }
 
 /* Abertura de horário: situação de cada técnico, olhando todas as ordens de cliente dele no dia */
-const EM_CURSO = /^(iniciada|em rota|suspensa)$/i;
+const EM_CURSO = /^(iniciada|suspensa)$/i; // em rota ainda não começou
+const NAO_INI = /^(não iniciada|em rota)$/i;
 function situacaoTec(os){
   if(!os.length) return 'Sem ordem de cliente';
   if(os.some(r=>r.st==='Concluída')) return 'ok';
@@ -187,6 +188,7 @@ function tecnicosDoDia(rows){
 function derivar(rows, ref){
   for(const r of rows){
     if(r.cid0===undefined) r.cid0=r.cidade;
+    if(/^em rota$/i.test(r.st)) r.st='Em rota';
     r.interna = !r.pon;                       // ordem de cliente = tem PON
     r.nat = natureza(r);
     r.fila = /^Bucket/i.test(r.tec);          // ainda na fila, sem técnico

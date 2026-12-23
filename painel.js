@@ -23,8 +23,9 @@ const PF = { // filtros que vêm do clique nos visuais, um conjunto por tela
   'nao-iniciadas':{bkt:'Bucket'},
   abertura:{sit:'Situação',bktT:'Bucket'},
   'pu-consolidada':{dia:'Dia',fpu:'PU média'} };
-const SL_FORA={'pu-consolidada':['st','tipo','seg','rede'],pu:['st'],'nao-iniciadas':['st'],abertura:['st']}; // filtros que não existem no resumo diário
+const SL_FORA={'pu-consolidada':['st','tipo','seg','rede'],pu:['st'],abertura:['st']}; // filtros que não existem no resumo diário
 const F={}; for(const k in SL)F[k]=new Set();
+const ST_TELA={tme:new Set(),'nao-iniciadas':new Set()}; // o filtro Status é de cada tela: escolher Concluída no TME não esvazia Não iniciadas
 const P={}; for(const p in PF){P[p]={};for(const k in PF[p])P[p][k]=new Set()}
 let internas=false, semOrdem=false, TEC=new Map();
 let EXTRA=[]; // técnicos ativos na escala que não têm nenhuma ordem na base
@@ -53,7 +54,7 @@ const conc=r=>r.st==='Concluída', nconc=r=>r.st==='Não Concluída';
 const daTela={
   pu:r=>!r.interna&&!r.nc&&(conc(r)||nconc(r))&&doCad(r),
   tme:r=>!r.nc&&(internas||!r.interna)&&!!r.st&&!/^cancelad/i.test(r.st),
-  'nao-iniciadas':r=>(internas||!r.interna)&&r.st==='Não Iniciada',
+  'nao-iniciadas':r=>(internas||!r.interna)&&NAO_INI.test(r.st),
   abertura:r=>!r.fila&&!r.nc&&(semOrdem||!r.interna),
   'pu-consolidada':r=>!r.nc&&noPeriodo(r.dia)&&doCad(r) };
 const naGer=r=>!GER.v||((GER.v==='nossos'?r.ger==='ABC'||r.ger==='Mogi':r.ger===GER.v)&&(GER.v!=='ABC'||!GER.reg||r.reg===GER.reg));
@@ -84,7 +85,7 @@ function montarSlicers(){
   s.appendChild(sc); sc.querySelector('input').onchange=e=>{incluirSem=e.target.checked;render()}; $('#chkSc').checked=incluirSem;
   $('#chkInt').checked=internas; $('#chkSem').checked=semOrdem;
   const l=document.createElement('button'); l.className='limpar'; l.textContent='Limpar filtros';
-  l.onclick=()=>{for(const k in F)F[k].clear();for(const p in P)for(const k in P[p])P[p][k].clear();internas=semOrdem=incluirSem=false;$('#chkSc').checked=false;periodo=$('#selPer').value='';GER.v='nossos';GER.reg='';recorte=recAb=null;$('#selGer').value='nossos';$('#selReg').value='';$('#chkSem').checked=false;$('#chkInt').checked=false;render()};
+  l.onclick=()=>{for(const k in F)F[k].clear();for(const k in ST_TELA)ST_TELA[k].clear();for(const p in P)for(const k in P[p])P[p][k].clear();internas=semOrdem=incluirSem=false;$('#chkSc').checked=false;periodo=$('#selPer').value='';GER.v='nossos';GER.reg='';recorte=recAb=null;$('#selGer').value='nossos';$('#selReg').value='';$('#chkSem').checked=false;$('#chkInt').checked=false;render()};
   s.appendChild(l);
 }
 function abrirPop(d,k){
@@ -268,7 +269,7 @@ function telaTME(){
 
 /* ================= Tela 3: Não iniciadas ================= */
 let niLista=[];
-const COLS_NI=[['pon','PON'],['desig','Designador'],['grp','Grupo'],['tipo','Tipo de atividade'],['tec','Técnico / fila'],['gte','Gerente'],['emp','Empresa'],['sup','Supervisor'],['janela','Janela',0,(v,r)=>esc(v)+(r.vencida?' <span class="tag cab">vencida</span>':''),null,r=>r.janela+(r.vencida?' (vencida)':'')],['idade','Dias em aberto',1,v=>fx(v)],['prio','Prioridade'],['rep','Repetido',1,v=>+v?esc(v):''],['es','ES'],['cidade','Cidade'],['at','AT'],['bairro','Bairro'],['cto','CTO'],['cabo','Cabo'],['endcto','Endereço CTO'],['bkt','Bucket'],['seg','Segmento']];
+const COLS_NI=[['pon','PON'],['st','Status'],['desig','Designador'],['grp','Grupo'],['tipo','Tipo de atividade'],['tec','Técnico / fila'],['gte','Gerente'],['emp','Empresa'],['sup','Supervisor'],['janela','Janela',0,(v,r)=>esc(v)+(r.vencida?' <span class="tag cab">vencida</span>':''),null,r=>r.janela+(r.vencida?' (vencida)':'')],['idade','Dias em aberto',1,v=>fx(v)],['prio','Prioridade'],['rep','Repetido',1,v=>+v?esc(v):''],['es','ES'],['cidade','Cidade'],['at','AT'],['bairro','Bairro'],['cto','CTO'],['cabo','Cabo'],['endcto','Endereço CTO'],['bkt','Bucket'],['seg','Segmento']];
 // mesmos nomes e mesma ordem da tabela dinâmica usada pela equipe
 const GRUPOS_NI=['DEFEITO','INSTALAÇÃO','ME','OUTROS','PREVENTIVA','MUDANÇA DE TECNOLOGIA','ATIVIDADE INTERNA'];
 const grupoNI=r=>r.interna?'ATIVIDADE INTERNA':/prevent/i.test(r.tipo)?'PREVENTIVA':({'Reparo':'DEFEITO','Instalação':'INSTALAÇÃO','Mudança de endereço':'ME','Migração de tecnologia':'MUDANÇA DE TECNOLOGIA'})[r.nat]||'OUTROS';
@@ -299,7 +300,7 @@ function telaNI(){
   const p=P['nao-iniciadas'], B0=filtrados(), B=p.bkt.size?B0.filter(r=>p.bkt.has(r.bkt)):B0; pivoNI(B);
   const R=B.filter(noRecorte), c=f=>R.filter(f).length, venc=c(r=>r.vencida), fila=c(r=>r.fila), cri=c(r=>/^cr/i.test(r.prio)), rep=c(r=>r.repet);
   kpis('#niKpis',[
-    ['Não iniciadas',fmt(R.length),internas?'com atividades internas':'ordens de cliente'],
+    ['Não iniciadas',fmt(R.length),(e=>`${fmt(R.length-e)} não iniciada, ${fmt(e)} em rota`)(c(r=>r.st==='Em rota'))],
     ['Janela vencida',fmt(venc),pct(venc,R.length)+' na hora da base',true],
     ['Sem técnico',fmt(fila),pct(fila,R.length)+' ainda na fila',true],
     ['Prioridade crítica',fmt(cri),pct(cri,R.length)+' do recorte'],
@@ -363,8 +364,8 @@ function telaAbertura(){
   kpis('#abKpis',[
     ['Sem baixa produtiva',fmt(zc.length),pct(zc.length,com.length)+' dos técnicos do dia',true],
     ['Técnicos do dia',fmt(com.length),`${fmt(com.length-zc.length)} já concluíram alguma`],
-    ['Não iniciou',fmt(n('Não iniciou')),'nenhuma ordem começada',true],
-    ['Iniciou, sem baixa',fmt(n('Iniciou, sem baixa')),'iniciada, em rota ou suspensa'],
+    ['Não iniciou',fmt(n('Não iniciou')),'nenhuma começada (inclui em rota)',true],
+    ['Iniciou, sem baixa',fmt(n('Iniciou, sem baixa')),'iniciada ou suspensa'],
     ['Só não concluída',fmt(n('Só não concluída')),'foi ao cliente, sem produtiva'],
     ['Sem ordem válida',fmt(n('Todas canceladas')+n('Ativo sem ordem')),`${fmt(n('Todas canceladas'))} só canceladas, ${fmt(n('Ativo sem ordem'))} ativos sem ordem`]]);
   $('#abNota').textContent=!APOIO.cad?'Sem o cadastro da equipe, a tela não sabe quem está de folga.':escalaVale?`Escala de ${diaEscala()}: folgas, faltas, férias e afastados não entram na conta. Quem não está no cadastro entra se tiver ordem.`:`A escala carregada é de ${diaEscala()} e a base é de outro dia. O status (folga, falta) não foi usado: carregue a escala do dia em Bases.`; $('#abNota').classList.toggle('alerta',!!APOIO.cad&&!escalaVale);
@@ -490,7 +491,7 @@ function render(manterPop){
 }
 let GESTOR=false;
 function abrirPag(p){
-  if(!(p in TELAS)&&!(p==='acessos'&&GESTOR&&MODO==='nuvem')&&!((p==='bases'||p==='sem-cadastro')&&GESTOR)) p='pu'; PAG=p;
+  if(!(p in TELAS)&&!(p==='acessos'&&GESTOR&&MODO==='nuvem')&&!((p==='bases'||p==='sem-cadastro')&&GESTOR)) p='pu'; PAG=p; if(ST_TELA[p]) F.st=ST_TELA[p];
   document.querySelectorAll('#abas button,.pagina').forEach(x=>x.classList.toggle('ativa',x.dataset.pag===p));
   if(p==='pu-consolidada') abrirDias();
   const tem=BASE.length||semBase(); const adm=['acessos','bases','sem-cadastro'].includes(p); $('#painel').hidden=adm||!tem; $('#telaVazia').hidden=adm||!!tem; if(p==='bases') telaBases(); if(p==='sem-cadastro'){abrirDias(); telaSem()} render();
@@ -540,9 +541,9 @@ function avisoFalta(){ // lembra o gestor do que falta carregar
 }
 // números da capa: sempre ABC e Mogi, com as mesmas contas das telas
 function fazerResumo(){
-  const nos=r=>r.ger==='ABC'||r.ger==='Mogi', os=BASE.filter(r=>!r.interna&&nos(r)), ok=r=>!r.nc&&(!APOIO.cad||r.cad), c=os.filter(r=>conc(r)&&ok(r)), tec=nTec(os.filter(r=>ok(r)&&(conc(r)||nconc(r)))), ni=os.filter(r=>r.st==='Não Iniciada');
+  const nos=r=>r.ger==='ABC'||r.ger==='Mogi', os=BASE.filter(r=>!r.interna&&nos(r)), ok=r=>!r.nc&&(!APOIO.cad||r.cad), c=os.filter(r=>conc(r)&&ok(r)), tec=nTec(os.filter(r=>ok(r)&&(conc(r)||nconc(r)))), ni=os.filter(r=>NAO_INI.test(r.st));
   const T=[...new Set(BASE.concat(EXTRA).filter(r=>!r.fila&&!r.nc&&!r.interna&&nos(r)).map(r=>r.idt))].map(i=>TEC.get(i)).filter(esperado);
-  return {escopo:'ABC e Mogi',total:os.length,concluidas:c.length,pontos:APOIO.pontos?Math.round(soma(c,'pts')*10)/10:null,tecnicos:tec,pu:tec?soma(c,'pts')/tec:null,v:3,...(it=>({tme:it.length?media(it):null,comTempo:it.length,fora:it.filter(x=>x>LIMITE_TME).length}))(os.filter(r=>!r.nc).map(r=>r.tx).filter(isFinite)),ni:ni.length,venc:ni.filter(r=>r.vencida).length,comOrdem:T.length,semBaixa:T.filter(t=>t.sit!=='ok').length};
+  return {escopo:'ABC e Mogi',total:os.length,concluidas:c.length,pontos:APOIO.pontos?Math.round(soma(c,'pts')*10)/10:null,tecnicos:tec,pu:tec?soma(c,'pts')/tec:null,v:4,...(it=>({tme:it.length?media(it):null,comTempo:it.length,fora:it.filter(x=>x>LIMITE_TME).length}))(os.filter(r=>!r.nc).map(r=>r.tx).filter(isFinite)),ni:ni.length,venc:ni.filter(r=>r.vencida).length,comOrdem:T.length,semBaixa:T.filter(t=>t.sit!=='ok').length};
 }
 /* ---------- bases de apoio (gestor) ---------- */
 const DEF_APOIO={pontos:[COLS_PONTOS,['ativ','pu'],'Tabela de PU'],cad:[COLS_CADASTRO,['nome','sup','coord','gte'],'Cadastro da equipe']};
@@ -567,7 +568,7 @@ function reaplicar(resumo){
 let semMarcados=new Set(), manualJson='';
 let chegouMan=false;
 // capa gravada por uma versão antiga do site: o gestor refaz ao abrir, com tudo já carregado
-function renovaResumo(){ if(!GESTOR||!BASE.length||!META||!chegou.pontos||!chegou.cad||!chegouMan||(META.resumo||{}).v===3) return; META.resumo=fazerResumo(); Acesso.gravarResumo(META.resumo).catch(()=>{}) }
+function renovaResumo(){ if(!GESTOR||!BASE.length||!META||!chegou.pontos||!chegou.cad||!chegouMan||(META.resumo||{}).v===4) return; META.resumo=fazerResumo(); Acesso.gravarResumo(META.resumo).catch(()=>{}) }
 function chegouManual(j){ if((j||'')===manualJson) return; manualJson=j||''; const m=j?JSON.parse(j):{}; APOIO.manual={pontos:m.pontos||{},tec:m.tec||{}}; reaplicar(false) }
 let filaManual=Promise.resolve();
 function salvarManual(){
