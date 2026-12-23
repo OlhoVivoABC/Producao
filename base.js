@@ -14,7 +14,7 @@ const COL_ULTIMA = ['mot'];
 const COL_OBRIG = ['tec','st','tipo','dur','pon'];
 // bases de apoio (só o que o site usa: celular e placa não são guardados)
 const COLS_PONTOS = {ativ:'ATIVIDADE ETA', final:'ATIVIDADE FINAL', grupo:'GRUPO', pu:'PU'};
-const COLS_CADASTRO = {prod:'PRODUTO', coord:'COORDENADOR', sup:'SUPERVISOR', mat:'MATR_SAP', nome:'NOME', status:'STATUS', gte:'GERENTE_REGIONAL'};
+const COLS_CADASTRO = {prod:'PRODUTO', coord:'COORDENADOR', sup:'SUPERVISOR', mat:'MATR_SAP', nome:'NOME', status:'STATUS', gte:'GERENTE_REGIONAL', emp:'EMPRESA'};
 
 /* ---------- xlsx: lido em fluxo, sem abrir os ~190 MB de uma vez ---------- */
 async function abrirZip(file){
@@ -118,14 +118,14 @@ const GERENCIAS = {
 const semAcento = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().replace(/[-\s]+/g,' ').trim();
 
 /* ---------- bases de apoio: pontuação de PU e cadastro da equipe ---------- */
-// manual = o que o gestor preenche na aba Sem cadastro: pontos[atividade]={nome,pu}, tec[id]={nome,login,sup,coord,gte} ou {nome,login,fora:true}
+// manual = o que o gestor preenche na aba Sem cadastro: pontos[atividade]={nome,pu}, tec[id]={nome,login,emp,sup,coord,gte} ou {nome,login,fora:true}
 const APOIO = {pontos:null, cad:null, manual:{pontos:{},tec:{}}}; // {ref,arquivo,rows,...}
 const nomeN = s => semAcento(String(s||'').replace(/^\d+\s*-\s*/,''));
 const ativN = s => semAcento(String(s||'')).replace(/\s*\+\s*/g,'+');
 function usarApoio(tipo, d){ // d = {ref,arquivo,rows} ou null
   if(!d){APOIO[tipo]=null;return}
   if(tipo==='pontos'){ d.map=new Map(); for(const r of d.rows){const v=Math.round(parseFloat(String(r.pu).replace(',','.'))*1000)/1000; if(!isFinite(v)) continue; for(const k of [r.final,r.ativ]) if(k) d.map.set(ativN(k),v)} }
-  else { d.mat=new Map(); d.nome=new Map(); for(const r of d.rows){ for(const k of ['gte','coord','sup','status','prod']) r[k]=String(r[k]||'').trim().toUpperCase(); if(r.mat) d.mat.set(String(r.mat).trim().toUpperCase(),r); d.nome.set(nomeN(r.nome),r)} }
+  else { d.mat=new Map(); d.nome=new Map(); for(const r of d.rows){ for(const k of ['gte','coord','sup','status','prod','emp']) r[k]=String(r[k]||'').trim().toUpperCase(); r.emp=r.emp||EMPRESA_CADASTRO; if(r.mat) d.mat.set(String(r.mat).trim().toUpperCase(),r); d.nome.set(nomeN(r.nome),r)} }
   APOIO[tipo]=d;
 }
 const naTabela = t => !APOIO.pontos || APOIO.pontos.map.has(ativN(t));
@@ -136,11 +136,11 @@ const maisVotado = m => {let b='',n=0; for(const [k,q] of m) if(q>n){n=q;b=k} re
 function vincular(rows){
   const C=APOIO.cad, H=APOIO.manual.tec, id=new Map(), at=new Map(), mao=new Map();
   // preenchido à mão: vale exatamente o que o gestor escreveu
-  for(const k in H) if(!H[k].fora){const s=H[k], v='(não informado)'; mao.set(k,{nome:s.nome,sup:s.sup||v,coord:s.coord||v,gte:s.gte||v,status:'',prod:'',manual:true})}
+  for(const k in H) if(!H[k].fora){const s=H[k], v='(não informado)'; mao.set(k,{nome:s.nome,emp:s.emp||v,sup:s.sup||v,coord:s.coord||v,gte:s.gte||v,status:'',prod:'',manual:true})}
   if(C) for(const r of rows) if(!r.fila&&!id.has(r.idt)){const c=(r.login&&C.mat.get(r.login.toUpperCase()))||C.nome.get(nomeN(r.tec)); if(c) id.set(r.idt,c)}
   for(const r of rows){
     const c=r.fila?null:id.get(r.idt)||mao.get(r.idt); r.nc=!r.fila&&!id.has(r.idt)&&!!H[r.idt]?.fora; const v=r.fila?'(na fila)':'(sem cadastro)';
-    r.cad=c||null; r.gte=c?c.gte:v; r.coord=c?c.coord:v; r.sup=c?c.sup:v;
+    r.cad=c||null; r.emp=c?c.emp:v; r.gte=c?c.gte:v; r.coord=c?c.coord:v; r.sup=c?c.sup:v;
     r.pts = r.w!==undefined ? r.c*(r.tipo?pontos(r.tipo):1) : r.st==='Concluída'&&!r.interna ? pontos(r.tipo) : 0;
     if(c&&!c.manual&&!r.interna&&(r.ger==='ABC'||r.ger==='Mogi')){const k=r.cidade+'|'+r.at; let m=at.get(k); if(!m)at.set(k,m=new Map()); m.set(c.gte,(m.get(c.gte)||0)+1)}
   }
@@ -208,6 +208,9 @@ function derivar(rows, ref){
     r.vencida = !!lim && lim.getTime()<ref;
     const a=dataHora(r.venda); r.idade = a?Math.max(0,(ref-a.getTime())/864e5):NaN;
     r.repet = +r.rep>0;
+    // tempo de execução: Duração de quem executou; na Iniciada a Duração é previsão, então conta do início até a hora da base;
+    // Não Iniciada e em rota ainda não executaram: ficam sem tempo
+    r.tx = /^(Concluída|Não Concluída|Suspensa)$/.test(r.st) ? r.dmin : NaN; if(r.st==='Iniciada'&&isFinite(h)){const d=dataHora(r.dia); if(d) r.tx=Math.max(0,Math.floor((ref-d.getTime())/6e4)-h)}
   }
   return vincular(rows);
 }

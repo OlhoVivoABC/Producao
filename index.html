@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Atividades do Dia</title>
+<title>Gestão de Produção Vivo</title>
 <link rel="icon" href="data:,">
 <meta name="theme-color" content="#2B0042">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -61,7 +61,7 @@ canvas#fibras{position:fixed;inset:0;width:100%;height:100%;display:block;pointe
 .texto{align-self:center;max-width:34rem;padding:48px 0}
 h1{
   margin:0;font-weight:800;line-height:0.95;letter-spacing:-0.035em;
-  font-size:clamp(3rem,6.6vw,6rem);text-wrap:balance;
+  font-size:clamp(2.4rem,5vw,4.6rem);text-wrap:balance;
 }
 h1 span{display:block}
 .desc{margin:24px 0 0;font-size:1.125rem;line-height:1.55;color:var(--muted-foreground);max-width:30rem;text-wrap:pretty}
@@ -195,7 +195,7 @@ h1 span{display:block}
   </header>
 
   <section class="texto">
-    <h1 class="entra" style="--d:100ms"><span>Atividades</span><span>do Dia</span></h1>
+    <h1 class="entra" style="--d:100ms"><span>Gestão de</span><span>Produção Vivo</span></h1>
     <p class="desc entra" style="--d:200ms">Produção por técnico, tempo médio de execução e o que ainda não foi iniciado, por ES, cidade e AT.</p>
     <div class="entra" style="--d:300ms">
       <div class="base" id="base"></div>
@@ -217,7 +217,7 @@ h1 span{display:block}
     <a class="janela" href="painel.html#tme">
       <div>
         <h2>TME</h2>
-        <p>Tempo médio de execução por tipo de atividade, hora de início, região e técnico.</p>
+        <p>Tempo médio de execução por status, tipo de atividade, equipe e técnico.</p>
         <div class="dado" id="dTme"></div>
       </div>
       <div class="mini" aria-hidden="true"><div class="kp"><i></i><i></i><i></i></div><div class="gr"><div><div class="br" style="width:92%;--g:0.82"></div><div class="br" style="width:70%;--g:1.12"></div><div class="br" style="width:55%;--g:0.9"></div><div class="br" style="width:38%;--g:1.2"></div><div class="br" style="width:24%;--g:0.75"></div></div><div><div class="col"><i style="height:35%;--g:1.3"></i><i style="height:80%;--g:0.85"></i><i style="height:92%;--g:1.05"></i><i style="height:60%;--g:0.9"></i><i style="height:48%;--g:0.7"></i></div></div></div></div>
@@ -255,12 +255,12 @@ h1 span{display:block}
   </footer>
 </main>
 
-<script src="firebase-app-compat.js?v=11"></script>
-<script src="firebase-auth-compat.js?v=11"></script>
-<script src="firebase-firestore-compat.js?v=11"></script>
-<script src="config.js?v=11"></script>
-<script src="base.js?v=11"></script>
-<script src="acesso.js?v=11"></script>
+<script src="firebase-app-compat.js?v=14"></script>
+<script src="firebase-auth-compat.js?v=14"></script>
+<script src="firebase-firestore-compat.js?v=14"></script>
+<script src="config.js?v=14"></script>
+<script src="base.js?v=14"></script>
+<script src="acesso.js?v=14"></script>
 <script>
 /* ================= Situação do acesso ================= */
 const fmt = n => n.toLocaleString('pt-BR');
@@ -317,7 +317,7 @@ function preencher(meta){
   const d = new Date(meta.ref), p = n => String(n).padStart(2,'0');
   ref.hidden = false; ref.querySelector('span').textContent = `Base de ${p(d.getDate())}/${p(d.getMonth()+1)}/${d.getFullYear()} às ${p(d.getHours())}:${p(d.getMinutes())}${r.escopo?' · '+r.escopo:''}${meta.minha?' · só sua':''}`;
   $('#dPu').textContent = `${r.pontos==null?'':fmt(r.pontos)+' pontos, '}${fmt(r.concluidas)} concluídas, ${fmt(r.tecnicos)} técnicos`;
-  $('#dTme').textContent = `${hhmm(r.tme)} por ordem concluída`;
+  $('#dTme').textContent = r.v>=3 ? `${fmt(r.comTempo)} ordens, ${fmt(r.fora)} acima de 2h` : '';
   $('#dNi').textContent = `${fmt(r.ni)} não iniciadas, ${fmt(r.venc)} com janela vencida`;
   $('#dAb').textContent = r.semBaixa==null ? '' : `${fmt(r.semBaixa)} de ${fmt(r.comOrdem)} técnicos sem baixa`;
   montarFibras();

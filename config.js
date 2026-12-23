@@ -18,5 +18,9 @@ const firebaseConfig = {
 const EMAIL_GESTOR = "olhovivoabcmogi@gmail.com";
 
 // Nome do site
-const NOME_SITE = "Atividades do Dia";
+const NOME_SITE = "Gestão de Produção Vivo";
+// Empresa dos técnicos da planilha ABERTURA DE HORÁRIO.
+// Se um dia a planilha tiver a coluna EMPRESA, vale o que estiver nela.
+const EMPRESA_CADASTRO = "ICOMON";
+
 const NOME_REGIONAL = "Regional São Paulo Capital";
