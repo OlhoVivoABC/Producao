@@ -340,6 +340,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,.marca:focus-visib
         <div class="ferr" id="cvAcoes"><button class="bt-ok" id="cvRep">Carregar reparo</button><button class="bt-ok" id="cvAlt">Carregar altas</button><span class="nota">Backlog em .csv ou .xlsx. Entram só as linhas com SEGMENTACAO = V. Qualquer pessoa liberada pode atualizar. A base nova substitui a anterior, para todos.</span><input type="file" id="cvRepArq" accept=".csv,.txt,.xlsx,.xlsm" hidden><input type="file" id="cvAltArq" accept=".csv,.txt,.xlsx,.xlsm" hidden></div>
         <div class="vazio" id="cvVazio"><h2>Nenhuma base de Cliente V</h2><p id="cvVzTxt" style="margin:0"></p></div>
         <div id="cvCorpo" hidden>
+        <div class="falta" id="cvVelha" hidden><span>A base de altas que está no site foi carregada antes de existir o subgrupo. Carregue as altas de novo para ver tipo de atividade e subgrupo.</span></div>
         <div class="falta" id="cvFalta" hidden><span id="cvFaltaTxt"></span><button class="bt-ok" id="cvCopia">Copiar nomes das colunas</button></div>
         <div class="ferr"><span class="modo" id="cvVer" role="group" aria-label="Bases que aparecem na tela"><button data-v="">Ambas</button><button data-v="Reparo">Só reparo</button><button data-v="Altas">Só altas</button></span></div>
         <p class="nota" style="margin:0 0 8px"><span id="cvBases"></span></p>
@@ -350,7 +351,8 @@ button:focus-visible,input:focus-visible,select:focus-visible,.marca:focus-visib
           <div class="vis c5"><h3>Status <small>▸ abre o motivo · clique para filtrar</small></h3><div class="hb hs" id="cvSt"></div></div>
           <div class="vis c7"><h3>Dias em aberto <small>desde a abertura · clique para filtrar</small></h3><div class="colunas" id="cvDias"></div><div class="eixo" id="cvDiasX"></div>
             <div class="legenda"><span><i style="background:var(--roxo)"></i>até 7 dias</span><span><i style="background:var(--mag)"></i>acima de 7 dias</span></div></div>
-          <div class="vis c5"><h3>Maiores motivos <small>top 12 · clique para filtrar</small></h3><div class="hb" id="cvMot"></div></div>
+          <div class="vis c5"><h3>Tipo de atividade <small>▸ abre o subgrupo · clique para filtrar</small></h3><div class="hb hs" id="cvTipo"></div></div>
+          <div class="vis c12"><h3>Maiores motivos <small>top 12 · clique para filtrar</small></h3><div class="hb" id="cvMot"></div></div>
           <div class="vis c12"><h3>PONs de clientes V <small id="cvSub"></small></h3>
             <div class="ferr"><input type="search" id="cvBusca" placeholder="Buscar PON, designador, cidade, motivo…" style="width:300px"><button class="btn" id="cvExp">Exportar CSV</button></div>
             <div class="rolagem" style="max-height:560px"><table class="tab" id="cvTab"></table></div></div>
@@ -408,13 +410,13 @@ button:focus-visible,input:focus-visible,select:focus-visible,.marca:focus-visib
 <div class="aviso" id="aviso" role="status"></div>
 <div class="tip" id="tip"></div>
 
-<script src="firebase-app-compat.js?v=21"></script>
-<script src="firebase-auth-compat.js?v=21"></script>
-<script src="firebase-firestore-compat.js?v=21"></script>
-<script src="config.js?v=21"></script>
-<script src="base.js?v=21"></script>
-<script src="acesso.js?v=21"></script>
-<script src="painel.js?v=21"></script>
-<script src="cliente-v.js?v=21"></script>
+<script src="firebase-app-compat.js?v=22"></script>
+<script src="firebase-auth-compat.js?v=22"></script>
+<script src="firebase-firestore-compat.js?v=22"></script>
+<script src="config.js?v=22"></script>
+<script src="base.js?v=22"></script>
+<script src="acesso.js?v=22"></script>
+<script src="painel.js?v=22"></script>
+<script src="cliente-v.js?v=22"></script>
 </body>
 </html>

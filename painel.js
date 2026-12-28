@@ -16,7 +16,7 @@ const MAX_LINHAS = 300;
 /* ================= Estado ================= */
 let BASE=[], META=null, PAG='pu';
 const SL_EQ = ['emp','gte','coord','sup']; // só aparecem com o cadastro da equipe carregado
-const SL = {bv:'Base',st:'Status',emp:'Empresa',gte:'Gerente',coord:'Coordenador',sup:'Supervisor',nat:'Natureza',es:'ES',cidade:'Cidade',at:'AT',tipo:'Tipo de atividade',seg:'Segmento',rede:'Rede'}; // filtros do topo
+const SL = {bv:'Base',st:'Status',emp:'Empresa',gte:'Gerente',coord:'Coordenador',sup:'Supervisor',nat:'Natureza',es:'ES',cidade:'Cidade',at:'AT',tipo:'Tipo de atividade',sub:'Subgrupo',seg:'Segmento',rede:'Rede'}; // filtros do topo
 const PF = { // filtros que vêm do clique nos visuais, um conjunto por tela
   pu:{qtd:'PU do técnico',ctx:'Não concluída por',mot:'Motivo'},
   tme:{faixa:'Tempo em execução'},
@@ -24,7 +24,7 @@ const PF = { // filtros que vêm do clique nos visuais, um conjunto por tela
   abertura:{sit:'Situação',bktT:'Bucket'},
   'pu-consolidada':{dia:'Dia',fpu:'PU média'},
   'cliente-v':{sit:'Situação',dias:'Dias em aberto',motSt:'Motivo do status',motivo:'Motivo'} };
-const SL_FORA={'cliente-v':['emp','gte','coord','sup','nat','es','seg'],tme:['bv'],'nao-iniciadas':['bv'],'pu-consolidada':['bv','st','tipo','seg','rede'],pu:['bv','st'],abertura:['bv','st']}; // filtros que não existem no resumo diário
+const SL_FORA={'cliente-v':['emp','gte','coord','sup','nat','es','seg'],tme:['bv','sub'],'nao-iniciadas':['bv','sub'],'pu-consolidada':['bv','sub','st','tipo','seg','rede'],pu:['bv','sub','st'],abertura:['bv','sub','st']}; // filtros que não existem no resumo diário
 const F={}; for(const k in SL)F[k]=new Set();
 const ST_TELA={tme:new Set(),'nao-iniciadas':new Set(),'cliente-v':new Set()}; // o filtro Status é de cada tela: escolher Concluída no TME não esvazia Não iniciadas
 const F_V={},F_GERAL={}; for(const k of ['cidade','at','tipo','rede']){F_V[k]=new Set();F_GERAL[k]=F[k]} // o backlog escreve cidade, AT, tipo e rede de outro jeito: filtros próprios
@@ -506,7 +506,7 @@ function vazio(t,x,drop){$('#vzTit').textContent=t;$('#vzTxt').textContent=x||''
 function mostrar(rows,meta){
   BASE=derivar(rows,meta.ref); montarEquipe(); META=meta; const d=new Date(meta.ref),p=n=>String(n).padStart(2,'0');
   $('#infoCarga').textContent=`base de ${p(d.getDate())}/${p(d.getMonth()+1)}/${d.getFullYear()} ${p(d.getHours())}:${p(d.getMinutes())} · ${fmt(BASE.length)} atividades`;
-  tiposV(); montarSlicers(); abrirPag(PAG); if(GESTOR) telaSem(); renovaResumo();
+  montarSlicers(); abrirPag(PAG); if(GESTOR) telaSem(); renovaResumo();
   if(GESTOR&&(meta.v||1)<2) aviso('Carregue a base do dia mais uma vez: a versão nova guarda a matrícula do técnico, que liga ao supervisor');
 }
 let enviando=false;
