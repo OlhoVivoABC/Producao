@@ -13,6 +13,7 @@ const V_COLS={
   desig:['DESIGNATOR','DESIGNADOR','ACESSO','TERMINAL'], st:['STATUS','STATUS_ORDEM','STATUS_SS','STATUS_OS','ESTADO'],
   motSt:['STATUS_REASON','MOTIVO_STATUS','NOTDONEREASON','MOTIVO_PENDENCIA'], naoExec:['NOTDONEREASON'],
   motivo:['DETAIL','MOTIVO_ABERTURA','MOTIVO','TIPO_ATIVIDADE','TIPO_ORDEM','TIPO_SERVICO','SUBTIPO','TIPO'],
+  tipoAtv:['TIPO_ATIVIDADE','TIPO_DE_ATIVIDADE','TP_ATIVIDADE','ACTIVITY_TYPE','ACTIVITYTYPE','WORK_TYPE','WORKTYPE','TIPO_ORDEM','TIPO_DE_ORDEM','ORDER_TYPE','TIPO_SERVICO','TIPO_DE_SERVICO','TIPO_OS','SUBTIPO','TIPO'],
   produto:['SPECIFICATION_PRODUCT','PRODUTO','PRODUCT','OFERTA','PLANO'],
   abertura:['DATA_ABERTURA','DT_ABERTURA','DATA_CRIACAO','DT_CRIACAO','DATA_VENDA','DT_VENDA','DATA_EMISSAO','DATA_ORDEM','DATA_ENTRADA','CREATED_DATE'],
   vencimento:['DATA_VENCIMENTO','DT_VENCIMENTO','VENCIMENTO','DATA_SLA'], agendada:['DATA_AGENDADA','DATA_AGENDAMENTO','DT_AGENDAMENTO','DT_AGENDADA'],
@@ -68,7 +69,7 @@ async function lerBacklog(file,tipo){
   if(!cab) throw new Error('o arquivo está vazio');
   if(!rows.length) throw new Error(`nenhuma linha com V na coluna ${letraCol(seg)} (${cab[seg]||'sem nome'}). Valores encontrados: ${[...vals].sort((a,b)=>b[1]-a[1]).slice(0,8).map(([v,n])=>`${v.slice(0,20)||'vazio'} (${fmt(n)})`).join(', ')}`);
   return {tipo,rows,meta:{ref:refMax||file.lastModified,refCarga:!!refMax,arquivo:file.name,total,linhas:rows.length,repetidas:rep,coluna:letraCol(seg),nomeSeg:cab[seg]||'',
-    faltam:['ss','st','abertura','cidade'].filter(k=>idx[k]<0),cab:cab.join('|').slice(0,12000)}};
+    tipoCol:idx.tipoAtv>=0?cab[idx.tipoAtv]:'',faltam:['ss','st','abertura','cidade','tipoAtv'].filter(k=>idx[k]<0),cab:cab.join('|').slice(0,12000)}};
 }
 function dataV(s){ s=String(s||''); if(/^\d{5}(\.\d+)?$/.test(s)){const d=new Date(Math.round((+s-25569)*864e5));return new Date(d.getTime()+d.getTimezoneOffset()*6e4)} return dataHora(s.replace(/^(\d{4}-\d\d-\d\d)$/,'$1 00:00')) }
 
@@ -83,7 +84,13 @@ async function carregarV(file,tipo){
   }catch(e){aviso(erroPt(e),true);setTimeout(()=>$('#aviso').style.display='none',12000);enviando=false;return erroPt(e)}
   enviando=false;
 }
-async function chegouV(tipo,d){ V[tipo]=d?{...d,bytes:null,rows:await descompactar(d.bytes,V_CAMPOS)}:null; VB=['vrep','valt'].flatMap(t=>V[t]?derivarV(V[t].rows,V[t].ref,V_BASES[t].nome):[]); if(PAG==='cliente-v') render() }
+async function removerV(t){ // tira do site, para todos; o arquivo da pessoa não muda
+  const n=V_BASES[t].nome; if(!GESTOR||enviando||!confirm(`Remover a base de ${n.toLowerCase()} do Cliente V, para todos? Para voltar, será preciso carregar o arquivo de novo.\n\nPara só deixar de ver, use os botões Ambas, Só reparo e Só altas.`)) return;
+  enviando=true; try{ await Acesso.excluirApoio(t); F.bv.delete(n); await chegouV(t,null); aviso(`Base de ${n.toLowerCase()} removida`) }catch(e){aviso(erroPt(e))} enviando=false;
+}
+async function chegouV(tipo,d){ V[tipo]=d?{...d,bytes:null,rows:await descompactar(d.bytes,V_CAMPOS)}:null; VB=['vrep','valt'].flatMap(t=>V[t]?derivarV(V[t].rows,V[t].ref,V_BASES[t].nome):[]); tiposV(); if(PAG==='cliente-v') render() }
+// tipo de atividade: a coluna do backlog; se ela não existir, o tipo da mesma PON na base de atividades do dia
+function tiposV(){ const m=new Map(); if(VB.some(r=>!r.tipoAtv)) for(const r of BASE) if(r.pon) m.set(r.pon.trim().toUpperCase(),r.tipo); for(const r of VB) r.tipo=r.tipoAtv||m.get(r.ss.toUpperCase())||'(não informado)' }
 function derivarV(rows,ref,nome){
   for(const r of rows){
     r.bv=nome; const d=dataV(r.abertura), v=dataV(r.vencimento); r.idade=d?Math.max(0,(ref-d)/864e5):NaN; r.fx=isFinite(r.idade)?String(V_FAIXAS.findIndex(f=>r.idade>=f[1]&&r.idade<f[2])):''; r.vencida=!!v&&+v<ref;
@@ -95,7 +102,7 @@ function derivarV(rows,ref,nome){
 }
 
 /* ---------- tela ---------- */
-const COLS_V=[['bv','Base'],['ss','PON'],['desig','Designador'],['st','Status'],['motSt','Motivo do status'],['motivo','Motivo / tipo'],['produto','Produto'],['idade','Dias em aberto',1,v=>fx(v),r=>r.idade>V_CRITICO],['abertura','Abertura',0,(v,r)=>txtData(v)],['agendada','Agendada',0,v=>txtData(v)],['vencimento','Vencimento',0,v=>txtData(v),r=>r.vencida],['cidade','Cidade'],['at','AT'],['bairro','Bairro'],['rede','Rede']];
+const COLS_V=[['bv','Base'],['ss','PON'],['desig','Designador'],['st','Status'],['motSt','Motivo do status'],['tipo','Tipo de atividade'],['motivo','Motivo'],['produto','Produto'],['idade','Dias em aberto',1,v=>fx(v),r=>r.idade>V_CRITICO],['abertura','Abertura',0,(v,r)=>txtData(v)],['agendada','Agendada',0,v=>txtData(v)],['vencimento','Vencimento',0,v=>txtData(v),r=>r.vencida],['cidade','Cidade'],['at','AT'],['bairro','Bairro'],['rede','Rede']];
 const txtData=v=>{const d=dataV(v);return d?d.toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'}):esc(v||'–')};
 ordem.v={c:'idade',d:-1};
 function cartoesV(R,sel){
@@ -107,8 +114,10 @@ function cartoesV(R,sel){
 function telaV(){
   const p=P['cliente-v'], tem=V.vrep||V.valt; $('#cvAcoes').hidden=!GESTOR; $('#cvVazio').hidden=!!tem; $('#cvCorpo').hidden=!tem; $('#slicers').hidden=!tem;
   $('#cvVzTxt').textContent=GESTOR?'Carregue a base de reparo e a de altas nos botões acima. O site guarda só as linhas com SEGMENTACAO = V.':'O gestor ainda não carregou as bases de backlog.'; if(!tem) return;
-  $('#cvBases').innerHTML=Object.keys(V_BASES).map(t=>{const d=V[t], n=V_BASES[t].nome; return d?`<b>${n}</b>: ${d.refCarga?'':'arquivo de '}${quando(d.ref)}, ${fmt(d.linhas)} PONs V de ${fmt(d.total)} linhas (coluna ${d.coluna}${d.nomeSeg&&d.nomeSeg!=='SEGMENTACAO'?', '+esc(d.nomeSeg):''})${d.repetidas?`, ${fmt(d.repetidas)} linhas repetidas da mesma ordem não contam`:''}${d.soNossos?', só ABC e Mogi':''}`:`<b>${n}</b>: <span class="alerta">ainda não carregada</span>`}).join(' · ');
-  const nm={ss:'número da ordem',st:'status',abertura:'data de abertura',cidade:'cidade'}, fa=Object.keys(V_BASES).filter(t=>V[t]&&(V[t].faltam||[]).length);
+  $('#cvBases').innerHTML=Object.keys(V_BASES).map(t=>{const d=V[t], n=V_BASES[t].nome; return d?`<b>${n}</b>: ${d.refCarga?'':'arquivo de '}${quando(d.ref)}, ${fmt(d.linhas)} PONs V de ${fmt(d.total)} linhas (coluna ${d.coluna}${d.nomeSeg&&d.nomeSeg!=='SEGMENTACAO'?', '+esc(d.nomeSeg):''})${d.repetidas?`, ${fmt(d.repetidas)} linhas repetidas da mesma ordem não contam`:''}${d.tipoCol?`, tipo pela coluna ${esc(d.tipoCol)}`:''}${d.soNossos?', só ABC e Mogi':''}${GESTOR?` <button class="lnk" data-rm="${t}">Remover</button>`:''}`:`<b>${n}</b>: <span class="alerta">ainda não carregada</span>`}).join(' · ');
+  $('#cvBases').querySelectorAll('[data-rm]').forEach(b=>b.onclick=()=>removerV(b.dataset.rm));
+  const vb=F.bv.size===1?[...F.bv][0]:''; $('#cvVer').querySelectorAll('button').forEach(b=>{const on=b.dataset.v===vb;b.classList.toggle('on',on);b.setAttribute('aria-pressed',on);b.onclick=()=>{F.bv.clear();if(b.dataset.v)F.bv.add(b.dataset.v);render()}});
+  const nm={ss:'número da ordem',st:'status',abertura:'data de abertura',cidade:'cidade',tipoAtv:'tipo de atividade'}, fa=Object.keys(V_BASES).filter(t=>V[t]&&(V[t].faltam||[]).length);
   $('#cvFalta').hidden=!GESTOR||!fa.length; $('#cvFaltaTxt').textContent=fa.map(t=>`Na base de ${V_BASES[t].nome.toLowerCase()} não reconheci a coluna de ${V[t].faltam.map(k=>nm[k]).join(', ')}.`).join(' ')+' Copie os nomes das colunas e mande para ajustar.';
   $('#cvCopia').onclick=()=>navigator.clipboard.writeText(fa.map(t=>V_BASES[t].nome+': '+V[t].cab).join('\n\n')).then(()=>aviso('Nomes das colunas copiados'),()=>aviso('O navegador não deixou copiar'));
   const okD=r=>!p.dias.size||p.dias.has(r.fx), okS=r=>!p.motSt.size||p.motSt.has(r.motSt), okM=r=>!p.motivo.size||p.motivo.has(r.motivo), B0=filtrados(), B=p.sit.size?B0.filter(r=>p.sit.has(r.sit)):B0, R=B.filter(r=>okD(r)&&okS(r)&&okM(r)), n=f=>R.filter(f).length;

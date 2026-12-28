@@ -24,9 +24,10 @@ const PF = { // filtros que vêm do clique nos visuais, um conjunto por tela
   abertura:{sit:'Situação',bktT:'Bucket'},
   'pu-consolidada':{dia:'Dia',fpu:'PU média'},
   'cliente-v':{sit:'Situação',dias:'Dias em aberto',motSt:'Motivo do status',motivo:'Motivo'} };
-const SL_FORA={'cliente-v':['emp','gte','coord','sup','nat','es','tipo','seg'],tme:['bv'],'nao-iniciadas':['bv'],'pu-consolidada':['bv','st','tipo','seg','rede'],pu:['bv','st'],abertura:['bv','st']}; // filtros que não existem no resumo diário
+const SL_FORA={'cliente-v':['emp','gte','coord','sup','nat','es','seg'],tme:['bv'],'nao-iniciadas':['bv'],'pu-consolidada':['bv','st','tipo','seg','rede'],pu:['bv','st'],abertura:['bv','st']}; // filtros que não existem no resumo diário
 const F={}; for(const k in SL)F[k]=new Set();
 const ST_TELA={tme:new Set(),'nao-iniciadas':new Set(),'cliente-v':new Set()}; // o filtro Status é de cada tela: escolher Concluída no TME não esvazia Não iniciadas
+const F_V={},F_GERAL={}; for(const k of ['cidade','at','tipo','rede']){F_V[k]=new Set();F_GERAL[k]=F[k]} // o backlog escreve cidade, AT, tipo e rede de outro jeito: filtros próprios
 const P={}; for(const p in PF){P[p]={};for(const k in PF[p])P[p][k]=new Set()}
 let internas=false, semOrdem=false, TEC=new Map();
 let EXTRA=[]; // técnicos ativos na escala que não têm nenhuma ordem na base
@@ -87,7 +88,7 @@ function montarSlicers(){
   s.appendChild(sc); sc.querySelector('input').onchange=e=>{incluirSem=e.target.checked;render()}; $('#chkSc').checked=incluirSem;
   $('#chkInt').checked=internas; $('#chkSem').checked=semOrdem;
   const l=document.createElement('button'); l.className='limpar'; l.textContent='Limpar filtros';
-  l.onclick=()=>{for(const k in F)F[k].clear();for(const k in ST_TELA)ST_TELA[k].clear();for(const p in P)for(const k in P[p])P[p][k].clear();internas=semOrdem=incluirSem=false;$('#chkSc').checked=false;periodo=$('#selPer').value='';GER.v='nossos';GER.reg='';recorte=recAb=null;$('#selGer').value='nossos';$('#selReg').value='';$('#chkSem').checked=false;$('#chkInt').checked=false;render()};
+  l.onclick=()=>{for(const k in F)F[k].clear();for(const k in ST_TELA)ST_TELA[k].clear();for(const k in F_V){F_V[k].clear();F_GERAL[k].clear()}for(const p in P)for(const k in P[p])P[p][k].clear();internas=semOrdem=incluirSem=false;$('#chkSc').checked=false;periodo=$('#selPer').value='';GER.v='nossos';GER.reg='';recorte=recAb=null;$('#selGer').value='nossos';$('#selReg').value='';$('#chkSem').checked=false;$('#chkInt').checked=false;render()};
   s.appendChild(l);
 }
 function abrirPop(d,k){
@@ -493,7 +494,7 @@ function render(manterPop){
 }
 let GESTOR=false;
 function abrirPag(p){
-  if(!(p in TELAS)&&!(p==='acessos'&&GESTOR&&MODO==='nuvem')&&!((p==='bases'||p==='sem-cadastro')&&GESTOR)) p='pu'; PAG=p; if(ST_TELA[p]) F.st=ST_TELA[p];
+  if(!(p in TELAS)&&!(p==='acessos'&&GESTOR&&MODO==='nuvem')&&!((p==='bases'||p==='sem-cadastro')&&GESTOR)) p='pu'; PAG=p; if(ST_TELA[p]) F.st=ST_TELA[p]; for(const k in F_V) F[k]=(p==='cliente-v'?F_V:F_GERAL)[k];
   document.querySelectorAll('#abas button,.pagina').forEach(x=>x.classList.toggle('ativa',x.dataset.pag===p));
   if(p==='pu-consolidada') abrirDias();
   const tem=BASE.length||semBase(); const adm=['acessos','bases','sem-cadastro'].includes(p); $('#painel').hidden=adm||!tem; $('#telaVazia').hidden=adm||!!tem; if(p==='bases') telaBases(); if(p==='sem-cadastro'){abrirDias(); telaSem()} render();
@@ -505,7 +506,7 @@ function vazio(t,x,drop){$('#vzTit').textContent=t;$('#vzTxt').textContent=x||''
 function mostrar(rows,meta){
   BASE=derivar(rows,meta.ref); montarEquipe(); META=meta; const d=new Date(meta.ref),p=n=>String(n).padStart(2,'0');
   $('#infoCarga').textContent=`base de ${p(d.getDate())}/${p(d.getMonth()+1)}/${d.getFullYear()} ${p(d.getHours())}:${p(d.getMinutes())} · ${fmt(BASE.length)} atividades`;
-  montarSlicers(); abrirPag(PAG); if(GESTOR) telaSem(); renovaResumo();
+  tiposV(); montarSlicers(); abrirPag(PAG); if(GESTOR) telaSem(); renovaResumo();
   if(GESTOR&&(meta.v||1)<2) aviso('Carregue a base do dia mais uma vez: a versão nova guarda a matrícula do técnico, que liga ao supervisor');
 }
 let enviando=false;

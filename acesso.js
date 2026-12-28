@@ -86,6 +86,10 @@ const Acesso = {
     if(MODO==='local') return idb('put',{...meta,bytes},'apoio_'+tipo);
     await db.collection('painel').doc('apoio_'+tipo).set({...meta,b:firebase.firestore.Blob.fromUint8Array(bytes)});
   },
+  async excluirApoio(tipo){
+    if(MODO==='local') return idb('del',null,'apoio_'+tipo);
+    await db.collection('painel').doc('apoio_'+tipo).delete();
+  },
   observarManual(cb,err){
     if(MODO==='local') return idb('get',null,'apoio_manual').then(x=>cb(x||null)).catch(()=>cb(null));
     return db.collection('painel').doc('apoio_manual').onSnapshot(d=>cb(d.exists?d.data().json:null),err);
