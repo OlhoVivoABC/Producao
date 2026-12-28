@@ -16,16 +16,17 @@ const MAX_LINHAS = 300;
 /* ================= Estado ================= */
 let BASE=[], META=null, PAG='pu';
 const SL_EQ = ['emp','gte','coord','sup']; // só aparecem com o cadastro da equipe carregado
-const SL = {st:'Status',emp:'Empresa',gte:'Gerente',coord:'Coordenador',sup:'Supervisor',nat:'Natureza',es:'ES',cidade:'Cidade',at:'AT',tipo:'Tipo de atividade',seg:'Segmento',rede:'Rede'}; // filtros do topo
+const SL = {bv:'Base',st:'Status',emp:'Empresa',gte:'Gerente',coord:'Coordenador',sup:'Supervisor',nat:'Natureza',es:'ES',cidade:'Cidade',at:'AT',tipo:'Tipo de atividade',seg:'Segmento',rede:'Rede'}; // filtros do topo
 const PF = { // filtros que vêm do clique nos visuais, um conjunto por tela
   pu:{qtd:'PU do técnico',ctx:'Não concluída por',mot:'Motivo'},
   tme:{faixa:'Tempo em execução'},
   'nao-iniciadas':{bkt:'Bucket'},
   abertura:{sit:'Situação',bktT:'Bucket'},
-  'pu-consolidada':{dia:'Dia',fpu:'PU média'} };
-const SL_FORA={'pu-consolidada':['st','tipo','seg','rede'],pu:['st'],abertura:['st']}; // filtros que não existem no resumo diário
+  'pu-consolidada':{dia:'Dia',fpu:'PU média'},
+  'cliente-v':{dias:'Dias em aberto',motSt:'Motivo do status',motivo:'Motivo'} };
+const SL_FORA={'cliente-v':['emp','gte','coord','sup','nat','es','tipo','seg'],tme:['bv'],'nao-iniciadas':['bv'],'pu-consolidada':['bv','st','tipo','seg','rede'],pu:['bv','st'],abertura:['bv','st']}; // filtros que não existem no resumo diário
 const F={}; for(const k in SL)F[k]=new Set();
-const ST_TELA={tme:new Set(),'nao-iniciadas':new Set()}; // o filtro Status é de cada tela: escolher Concluída no TME não esvazia Não iniciadas
+const ST_TELA={tme:new Set(),'nao-iniciadas':new Set(),'cliente-v':new Set()}; // o filtro Status é de cada tela: escolher Concluída no TME não esvazia Não iniciadas
 const P={}; for(const p in PF){P[p]={};for(const k in PF[p])P[p][k]=new Set()}
 let internas=false, semOrdem=false, TEC=new Map();
 let EXTRA=[]; // técnicos ativos na escala que não têm nenhuma ordem na base
@@ -56,10 +57,11 @@ const daTela={
   tme:r=>!r.nc&&(internas||!r.interna)&&!!r.st&&!/^cancelad/i.test(r.st),
   'nao-iniciadas':r=>(internas||!r.interna)&&NAO_INI.test(r.st),
   abertura:r=>!r.fila&&!r.nc&&(semOrdem||!r.interna),
-  'pu-consolidada':r=>!r.nc&&noPeriodo(r.dia)&&doCad(r) };
+  'pu-consolidada':r=>!r.nc&&noPeriodo(r.dia)&&doCad(r),
+  'cliente-v':r=>vFechadas||!r.fechada };
 const naGer=r=>!GER.v||((GER.v==='nossos'?r.ger==='ABC'||r.ger==='Mogi':r.ger===GER.v)&&(GER.v!=='ABC'||!GER.reg||r.reg===GER.reg));
 function passa(r,ign){ if(!naGer(r)) return false; for(const k in SL) if(k!==ign&&!(Array.isArray(ign)&&ign.includes(k))&&!(SL_FORA[PAG]||[]).includes(k)&&F[k].size&&!F[k].has(r[k])) return false; return true }
-const filtrados=ign=>(PAG==='pu-consolidada'?HIST:PAG==='abertura'?BASE.concat(EXTRA):BASE).filter(r=>daTela[PAG](r)&&passa(r,ign));
+const filtrados=ign=>(PAG==='cliente-v'?VB:PAG==='pu-consolidada'?HIST:PAG==='abertura'?BASE.concat(EXTRA):BASE).filter(r=>daTela[PAG](r)&&passa(r,ign));
 const alterna=(s,v)=>{s.has(v)?s.delete(v):s.add(v);render()};
 
 /* ================= Segmentações ================= */
@@ -85,7 +87,7 @@ function montarSlicers(){
   s.appendChild(sc); sc.querySelector('input').onchange=e=>{incluirSem=e.target.checked;render()}; $('#chkSc').checked=incluirSem;
   $('#chkInt').checked=internas; $('#chkSem').checked=semOrdem;
   const l=document.createElement('button'); l.className='limpar'; l.textContent='Limpar filtros';
-  l.onclick=()=>{for(const k in F)F[k].clear();for(const k in ST_TELA)ST_TELA[k].clear();for(const p in P)for(const k in P[p])P[p][k].clear();internas=semOrdem=incluirSem=false;$('#chkSc').checked=false;periodo=$('#selPer').value='';GER.v='nossos';GER.reg='';recorte=recAb=null;$('#selGer').value='nossos';$('#selReg').value='';$('#chkSem').checked=false;$('#chkInt').checked=false;render()};
+  l.onclick=()=>{vFechadas=$('#cvFech').checked=false;for(const k in F)F[k].clear();for(const k in ST_TELA)ST_TELA[k].clear();for(const p in P)for(const k in P[p])P[p][k].clear();internas=semOrdem=incluirSem=false;$('#chkSc').checked=false;periodo=$('#selPer').value='';GER.v='nossos';GER.reg='';recorte=recAb=null;$('#selGer').value='nossos';$('#selReg').value='';$('#chkSem').checked=false;$('#chkInt').checked=false;render()};
   s.appendChild(l);
 }
 function abrirPop(d,k){
@@ -105,7 +107,7 @@ function desenharPop(p,k,busca){
   p.querySelector('[data-a=nenhum]').onclick=()=>{F[k].clear();render(true);desenharPop(p,k,busca)};
 }
 document.addEventListener('click',()=>document.querySelectorAll('.pop.aberto').forEach(p=>p.classList.remove('aberto')));
-const rotFiltro=(k,v)=>k==='dia'?diaCurto(v):k==='fpu'?FAIXAS_PU[v][0]:k==='faixa'?FAIXAS_TME[v][0]:k==='qtd'?FAIXAS_PU[v][0]:v;
+const rotFiltro=(k,v)=>k==='dias'?V_FAIXAS[v][0]+' dias':k==='dia'?diaCurto(v):k==='fpu'?FAIXAS_PU[v][0]:k==='faixa'?FAIXAS_TME[v][0]:k==='qtd'?FAIXAS_PU[v][0]:v;
 function atualizarSlicers(){
   document.querySelectorAll('.slicer[data-k]').forEach(d=>{const s=F[d.dataset.k];d.querySelector('.valor span').textContent=s.size===0?'Tudo':s.size===1?[...s][0]:`${s.size} selecionados`});
   $('#tgInt').hidden=!['tme','nao-iniciadas'].includes(PAG); $('#slPer').hidden=PAG!=='pu-consolidada';
@@ -156,10 +158,10 @@ function matriz(el,R,cols,soRegiao){
   for(const [a,ra] of ord(R,nv[0])){const c1=el+a; h+=lin(1,c1,a,ra,true); if(!abertos.has(c1))continue;
     for(const [b,rb] of ord(ra,nv[1])){const c2=c1+'›'+b; h+=lin(2,c2,b,rb,true); if(!abertos.has(c2))continue;
       for(const [c,rc] of ord(rb,nv[2])) h+=lin(3,'',c,rc,false)}}
-  t.innerHTML=`<thead><tr><th>${eq?'Gerente / Coordenador / Supervisor':'ES / Cidade / AT'}</th>${cols.map(c=>`<th class="num">${c[0]}</th>`).join('')}</tr></thead><tbody>${h}</tbody><tfoot><tr><td>Total</td>${cel(R,1)}</tr></tfoot>`;
+  t.innerHTML=`<thead><tr><th>${eq?'Gerente / Coordenador / Supervisor':typeof soRegiao==='string'?soRegiao.replace(/ ▸/g,' /'):'ES / Cidade / AT'}</th>${cols.map(c=>`<th class="num">${c[0]}</th>`).join('')}</tr></thead><tbody>${h}</tbody><tfoot><tr><td>Total</td>${cel(R,1)}</tr></tfoot>`;
   t.querySelectorAll('.exp[data-c]').forEach(x=>x.onclick=()=>{const c=x.dataset.c;abertos.has(c)?abertos.delete(c):abertos.add(c);matriz(el,R,cols,soRegiao)});
   const h3=t.closest('.vis').querySelector('h3');
-  h3.innerHTML=(APOIO.cad&&!soRegiao?`<span class="modo"><button class="${eq?'on':''}" data-e="1">Por equipe</button><button class="${eq?'':'on'}" data-e="">Por região</button></span>`:'ES ▸ Cidade ▸ AT')+' <small>clique no ▸ para abrir</small>';
+  h3.innerHTML=(APOIO.cad&&!soRegiao?`<span class="modo"><button class="${eq?'on':''}" data-e="1">Por equipe</button><button class="${eq?'':'on'}" data-e="">Por região</button></span>`:typeof soRegiao==='string'?soRegiao:'ES ▸ Cidade ▸ AT')+' <small>clique no ▸ para abrir</small>';
   h3.querySelectorAll('[data-e]').forEach(b=>b.onclick=()=>{equipe=!!b.dataset.e;render()});
 }
 // cols: [campo, título, numérico, formato]
@@ -484,7 +486,7 @@ function telaAcessos(){
 
 /* ================= Montagem ================= */
 const TELAS={pu:telaPU,tme:telaTME,'nao-iniciadas':telaNI,abertura:telaAbertura,'pu-consolidada':telaConsolidada};
-const semBase=()=>PAG==='pu-consolidada'; // tela que não depende da base do dia
+const semBase=()=>PAG==='pu-consolidada'||PAG==='cliente-v'; // tela que não depende da base do dia
 function render(manterPop){
   if((!BASE.length&&!semBase())||!TELAS[PAG]) return; $('#slicers').hidden=false; atualizarSlicers(); TELAS[PAG]();
   if(!manterPop) document.querySelectorAll('.pop.aberto').forEach(p=>p.classList.remove('aberto'));
@@ -523,14 +525,15 @@ async function tipoPlanilha(f){
     try{ await lerXlsx(f,()=>{if(t==='base')throw new Error('#ok')},d,o); return t }
     catch(e){ if(e.message==='#ok') return t; if(/sem linhas/.test(e.message)) return t; if(!/Faltam as colunas/.test(e.message)) throw e }
   }
-  throw new Error('Não reconheci esta planilha. Use a de atividades, a ABERTURA DE HORÁRIO ou a tabela de PU');
+  let bk=false; try{await lerXlsxLinhas(f,c=>{bk=c.map(chaveCab).includes('SEGMENTACAO');throw new Error('#ok')})}catch(e){if(e.message!=='#ok')throw e} if(bk) return 'v';
+  throw new Error('Não reconheci esta planilha. Use a de atividades, a ABERTURA DE HORÁRIO, a tabela de PU ou o backlog do Cliente V');
 }
 async function carregarTudo(files){
   if(!LIBERADO||enviando||!files.length) return; const l=[], erros=[];
   aviso('Reconhecendo as planilhas…',true);
-  for(const f of files){ try{ if(!/\.xls[xm]$/i.test(f.name)) throw new Error('não é .xlsx nem .xlsm'); const t=await tipoPlanilha(f); if(t!=='base'&&!GESTOR) throw new Error('esta planilha só o gestor troca; aqui você atualiza a de atividades'); l.push([t,f]) }catch(e){erros.push(f.name+': '+erroPt(e))} }
-  const ord=['pontos','cad','base'], nome={pontos:'tabela de PU',cad:'cadastro da equipe',base:GESTOR?'base do dia':'base do dia, só para você'}, ok=[]; l.sort((a,b)=>ord.indexOf(a[0])-ord.indexOf(b[0]));
-  for(const [t,f] of l){ const e=t==='base'?await carregarArquivo(f):await carregarApoio(t,f); e?erros.push(f.name+': '+e):ok.push(nome[t]) }
+  for(const f of files){ try{ if(/\.(csv|txt)$/i.test(f.name)){ if(!GESTOR) throw new Error('as bases de backlog só o gestor troca'); l.push(['v',f]); continue } if(!/\.xls[xm]$/i.test(f.name)) throw new Error('não é .xlsx, .xlsm nem .csv'); const t=await tipoPlanilha(f); if(t!=='base'&&!GESTOR) throw new Error('esta planilha só o gestor troca; aqui você atualiza a de atividades'); l.push([t,f]) }catch(e){erros.push(f.name+': '+erroPt(e))} }
+  const ord=['pontos','cad','base','v'], nome={v:'backlog Cliente V',pontos:'tabela de PU',cad:'cadastro da equipe',base:GESTOR?'base do dia':'base do dia, só para você'}, ok=[]; l.sort((a,b)=>ord.indexOf(a[0])-ord.indexOf(b[0]));
+  for(const [t,f] of l){ const e=t==='base'?await carregarArquivo(f):t==='v'?await carregarV(f):await carregarApoio(t,f); e?erros.push(f.name+': '+e):ok.push(nome[t]) }
   aviso((ok.length?'Carregado: '+ok.join(', ')+'. ':'')+(erros.length?'Não entrou: '+erros.join('; '):''),true); setTimeout(()=>$('#aviso').style.display='none',erros.length?12000:5000);
   avisoFalta();
 }
@@ -720,15 +723,16 @@ document.addEventListener('mousemove',e=>{const t=e.target.closest&&e.target.clo
 /* porta de entrada: sem liberação, volta para a capa e os dados saem da tela */
 let aberto=false, LIBERADO=false;
 $('#minhaBt').onclick=()=>{escolha=verMinha()?'equipe':'minha';escolherBase()};
-Acesso.observar(s=>{
-  if(s.estado!=='liberado'){BASE=[];$('#painel').remove();location.replace('index.html');return}
+addEventListener('DOMContentLoaded',()=>Acesso.observar(s=>{ // espera o cliente-v.js
+  if(s.estado!=='liberado'){BASE=[];VB=[];$('#painel').remove();location.replace('index.html');return}
   if(aberto) return; aberto=LIBERADO=true; GESTOR=!!s.gestor;
   $('#btnCarregar').hidden=false; if(!GESTOR){$('#btnCarregar').textContent='Atualizar minha base';$('#btnCarregar').title='Carrega a planilha de atividades só para você. Ninguém mais vê.'} $('#btnSair').hidden=!s.user; $('#quem').textContent=s.user?s.user.email:'modo de conferência, sem login';
   if(GESTOR&&MODO==='nuvem'){document.querySelector('#abas [data-pag=acessos]').hidden=false;Acesso.usuarios(l=>{USUARIOS=l;telaAcessos()},e=>aviso(erroPt(e)));telaAcessos()}
   montarSlicers(); abrirPag(location.hash.slice(1)||'pu');
   for(const t of ['pontos','cad']) Acesso.observarApoio(t,d=>chegouApoio(t,d).catch(e=>aviso(erroPt(e))),e=>aviso(erroPt(e)));
+  for(const t in V_BASES) Acesso.observarApoio(t,d=>chegouV(t,d).catch(e=>aviso(erroPt(e))),e=>aviso(erroPt(e)));
   Acesso.observarManual(j=>{chegouMan=true;try{chegouManual(j);renovaResumo()}catch(e){aviso(erroPt(e))}},e=>aviso(erroPt(e)));
   if(GESTOR) for(const b of ['bases','sem-cadastro']) document.querySelector(`#abas [data-pag=${b}]`).hidden=false;
   const ver=()=>Acesso.observarBase(baseMudou,e=>vazio('Não foi possível abrir a base',erroPt(e),false));
   if(GESTOR) ver(); else Acesso.lerMinha().then(x=>{MINHA=x;ver()});
-});
+}));
