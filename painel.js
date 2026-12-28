@@ -23,7 +23,7 @@ const PF = { // filtros que vêm do clique nos visuais, um conjunto por tela
   'nao-iniciadas':{bkt:'Bucket'},
   abertura:{sit:'Situação',bktT:'Bucket'},
   'pu-consolidada':{dia:'Dia',fpu:'PU média'},
-  'cliente-v':{dias:'Dias em aberto',motSt:'Motivo do status',motivo:'Motivo'} };
+  'cliente-v':{sit:'Situação',dias:'Dias em aberto',motSt:'Motivo do status',motivo:'Motivo'} };
 const SL_FORA={'cliente-v':['emp','gte','coord','sup','nat','es','tipo','seg'],tme:['bv'],'nao-iniciadas':['bv'],'pu-consolidada':['bv','st','tipo','seg','rede'],pu:['bv','st'],abertura:['bv','st']}; // filtros que não existem no resumo diário
 const F={}; for(const k in SL)F[k]=new Set();
 const ST_TELA={tme:new Set(),'nao-iniciadas':new Set(),'cliente-v':new Set()}; // o filtro Status é de cada tela: escolher Concluída no TME não esvazia Não iniciadas
@@ -58,7 +58,7 @@ const daTela={
   'nao-iniciadas':r=>(internas||!r.interna)&&NAO_INI.test(r.st),
   abertura:r=>!r.fila&&!r.nc&&(semOrdem||!r.interna),
   'pu-consolidada':r=>!r.nc&&noPeriodo(r.dia)&&doCad(r),
-  'cliente-v':r=>vFechadas||!r.fechada };
+  'cliente-v':r=>true };
 const naGer=r=>!GER.v||((GER.v==='nossos'?r.ger==='ABC'||r.ger==='Mogi':r.ger===GER.v)&&(GER.v!=='ABC'||!GER.reg||r.reg===GER.reg));
 function passa(r,ign){ if(!naGer(r)) return false; for(const k in SL) if(k!==ign&&!(Array.isArray(ign)&&ign.includes(k))&&!(SL_FORA[PAG]||[]).includes(k)&&F[k].size&&!F[k].has(r[k])) return false; return true }
 const filtrados=ign=>(PAG==='cliente-v'?VB:PAG==='pu-consolidada'?HIST:PAG==='abertura'?BASE.concat(EXTRA):BASE).filter(r=>daTela[PAG](r)&&passa(r,ign));
@@ -87,7 +87,7 @@ function montarSlicers(){
   s.appendChild(sc); sc.querySelector('input').onchange=e=>{incluirSem=e.target.checked;render()}; $('#chkSc').checked=incluirSem;
   $('#chkInt').checked=internas; $('#chkSem').checked=semOrdem;
   const l=document.createElement('button'); l.className='limpar'; l.textContent='Limpar filtros';
-  l.onclick=()=>{vFechadas=$('#cvFech').checked=false;for(const k in F)F[k].clear();for(const k in ST_TELA)ST_TELA[k].clear();for(const p in P)for(const k in P[p])P[p][k].clear();internas=semOrdem=incluirSem=false;$('#chkSc').checked=false;periodo=$('#selPer').value='';GER.v='nossos';GER.reg='';recorte=recAb=null;$('#selGer').value='nossos';$('#selReg').value='';$('#chkSem').checked=false;$('#chkInt').checked=false;render()};
+  l.onclick=()=>{for(const k in F)F[k].clear();for(const k in ST_TELA)ST_TELA[k].clear();for(const p in P)for(const k in P[p])P[p][k].clear();internas=semOrdem=incluirSem=false;$('#chkSc').checked=false;periodo=$('#selPer').value='';GER.v='nossos';GER.reg='';recorte=recAb=null;$('#selGer').value='nossos';$('#selReg').value='';$('#chkSem').checked=false;$('#chkInt').checked=false;render()};
   s.appendChild(l);
 }
 function abrirPop(d,k){

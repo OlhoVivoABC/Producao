@@ -204,6 +204,13 @@ button{font-family:inherit;font-size:inherit;cursor:pointer}
 .minha{background:var(--roxo-cl);border-left:4px solid var(--roxo);padding:7px 12px;margin-bottom:12px;display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap}.minha[hidden]{display:none}
 .falta{background:#FDE6F2;border-left:4px solid var(--mag);color:#7A0044;padding:9px 12px;margin-bottom:12px;display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap}
 .bs{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:8px}
+.cts{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin-bottom:8px}
+.ct{border:1px solid var(--borda);background:var(--card);color:var(--txt);text-align:left;padding:11px 14px;min-width:0;border-left:5px solid var(--roxo)}
+.ct:hover{background:#FAF7FC}.ct-n{display:block;font-size:13px;font-weight:600}.ct b{display:block;font-size:30px;line-height:1.15;font-weight:700;color:var(--roxo-esc);font-variant-numeric:tabular-nums}.ct small{display:block;font-size:11px;color:var(--txt2)}
+.ct.pen{border-left-color:var(--mag)}.ct.pen b{color:var(--mag)}.ct.fim{border-left-color:#8A8886}.ct.fim b{color:#494745}
+.ct.tot,.ct.tot:hover{background:var(--roxo);border-color:var(--roxo);color:#fff}.ct.tot b,.ct.tot small{color:#fff}
+.cts.tem .ct:not(.on):not(.tot){opacity:.55}.ct.on{outline:2px solid var(--mag);outline-offset:-2px}.ct:focus-visible{outline:2px solid var(--mag);outline-offset:1px}
+@media (max-width:640px){.cts{grid-template-columns:repeat(2,minmax(0,1fr))}.ct{padding:9px 10px}.ct b{font-size:24px}}
 .col .b{flex:none}.col.fixa{cursor:default}.slicer .sel{height:18px;margin-left:-4px}
 button:focus-visible,input:focus-visible,select:focus-visible,.marca:focus-visible{outline:2px solid var(--mag);outline-offset:1px}
 @media (max-width:1100px){.pagina .kpis{grid-template-columns:repeat(3,1fr)}}
@@ -334,7 +341,8 @@ button:focus-visible,input:focus-visible,select:focus-visible,.marca:focus-visib
         <div class="vazio" id="cvVazio"><h2>Nenhuma base de Cliente V</h2><p id="cvVzTxt" style="margin:0"></p></div>
         <div id="cvCorpo" hidden>
         <div class="falta" id="cvFalta" hidden><span id="cvFaltaTxt"></span><button class="bt-ok" id="cvCopia">Copiar nomes das colunas</button></div>
-        <p class="nota" style="margin:0 0 8px"><span id="cvBases"></span> <label style="white-space:nowrap;margin-left:8px"><input type="checkbox" id="cvFech" style="vertical-align:-2px"> Incluir concluídas e canceladas</label></p>
+        <p class="nota" style="margin:0 0 8px"><span id="cvBases"></span></p>
+        <div class="cts" id="cvSit" role="group" aria-label="Situação das PONs"></div>
         <div class="kpis" id="cvKpis"></div>
         <div class="grade">
           <div class="vis c7"><h3></h3><div class="rolagem" style="max-height:340px"><table class="tab" id="cvMat"></table></div></div>
@@ -342,8 +350,8 @@ button:focus-visible,input:focus-visible,select:focus-visible,.marca:focus-visib
           <div class="vis c7"><h3>Dias em aberto <small>desde a abertura · clique para filtrar</small></h3><div class="colunas" id="cvDias"></div><div class="eixo" id="cvDiasX"></div>
             <div class="legenda"><span><i style="background:var(--roxo)"></i>até 7 dias</span><span><i style="background:var(--mag)"></i>acima de 7 dias</span></div></div>
           <div class="vis c5"><h3>Maiores motivos <small>top 12 · clique para filtrar</small></h3><div class="hb" id="cvMot"></div></div>
-          <div class="vis c12"><h3>Clientes V <small id="cvSub"></small></h3>
-            <div class="ferr"><input type="search" id="cvBusca" placeholder="Buscar SS, designador, cidade, motivo…" style="width:300px"><button class="btn" id="cvExp">Exportar CSV</button></div>
+          <div class="vis c12"><h3>PONs de clientes V <small id="cvSub"></small></h3>
+            <div class="ferr"><input type="search" id="cvBusca" placeholder="Buscar PON, designador, cidade, motivo…" style="width:300px"><button class="btn" id="cvExp">Exportar CSV</button></div>
             <div class="rolagem" style="max-height:560px"><table class="tab" id="cvTab"></table></div></div>
         </div></div>
       </section>
@@ -399,13 +407,13 @@ button:focus-visible,input:focus-visible,select:focus-visible,.marca:focus-visib
 <div class="aviso" id="aviso" role="status"></div>
 <div class="tip" id="tip"></div>
 
-<script src="firebase-app-compat.js?v=17"></script>
-<script src="firebase-auth-compat.js?v=17"></script>
-<script src="firebase-firestore-compat.js?v=17"></script>
-<script src="config.js?v=17"></script>
-<script src="base.js?v=17"></script>
-<script src="acesso.js?v=17"></script>
-<script src="painel.js?v=17"></script>
-<script src="cliente-v.js?v=17"></script>
+<script src="firebase-app-compat.js?v=18"></script>
+<script src="firebase-auth-compat.js?v=18"></script>
+<script src="firebase-firestore-compat.js?v=18"></script>
+<script src="config.js?v=18"></script>
+<script src="base.js?v=18"></script>
+<script src="acesso.js?v=18"></script>
+<script src="painel.js?v=18"></script>
+<script src="cliente-v.js?v=18"></script>
 </body>
 </html>
