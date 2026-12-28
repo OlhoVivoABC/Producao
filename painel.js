@@ -16,17 +16,19 @@ const MAX_LINHAS = 300;
 /* ================= Estado ================= */
 let BASE=[], META=null, PAG='pu';
 const SL_EQ = ['emp','gte','coord','sup']; // só aparecem com o cadastro da equipe carregado
-const SL = {bv:'Base',st:'Status',emp:'Empresa',gte:'Gerente',coord:'Coordenador',sup:'Supervisor',nat:'Natureza',es:'ES',cidade:'Cidade',at:'AT',tipo:'Tipo de atividade',sub:'Subgrupo',seg:'Segmento',rede:'Rede'}; // filtros do topo
+const SL = {bv:'Base',janela:'Time slot',st:'Status',emp:'Empresa',gte:'Gerente',coord:'Coordenador',sup:'Supervisor',nat:'Natureza',es:'ES',cidade:'Cidade',at:'AT',tipo:'Tipo de atividade',sub:'Subgrupo',seg:'Segmento',rede:'Rede'}; // filtros do topo
 const PF = { // filtros que vêm do clique nos visuais, um conjunto por tela
   pu:{qtd:'PU do técnico',ctx:'Não concluída por',mot:'Motivo'},
   tme:{faixa:'Tempo em execução'},
   'nao-iniciadas':{bkt:'Bucket'},
   abertura:{sit:'Situação',bktT:'Bucket'},
   'pu-consolidada':{dia:'Dia',fpu:'PU média'},
+  b2b:{ctx:'Não concluída por',mot:'Motivo'},
   'cliente-v':{sit:'Situação',dias:'Dias em aberto',motSt:'Motivo do status',motivo:'Motivo'} };
-const SL_FORA={'cliente-v':['emp','gte','coord','sup','nat','es','seg'],tme:['bv','sub'],'nao-iniciadas':['bv','sub'],'pu-consolidada':['bv','sub','st','tipo','seg','rede'],pu:['bv','sub','st'],abertura:['bv','sub','st']}; // filtros que não existem no resumo diário
+const SL_FORA={b2b:['bv','sub'],'cliente-v':['janela','emp','gte','coord','sup','nat','es','seg'],tme:['bv','sub','janela'],'nao-iniciadas':['bv','sub','janela'],'pu-consolidada':['bv','sub','janela','st','tipo','seg','rede'],pu:['bv','sub','janela','st'],abertura:['bv','sub','janela','st']}; // filtros que não existem no resumo diário
 const F={}; for(const k in SL)F[k]=new Set();
-const ST_TELA={tme:new Set(),'nao-iniciadas':new Set(),'cliente-v':new Set()}; // o filtro Status é de cada tela: escolher Concluída no TME não esvazia Não iniciadas
+const ST_TELA={tme:new Set(),'nao-iniciadas':new Set(),'cliente-v':new Set(),b2b:new Set()};
+const SEG_B=new Set(), SEG_G=F.seg; // B2B não tem Residencial: o segmento escolhido vale só nele // o filtro Status é de cada tela: escolher Concluída no TME não esvazia Não iniciadas
 const F_V={},F_GERAL={}; for(const k of ['cidade','at','tipo','rede']){F_V[k]=new Set();F_GERAL[k]=F[k]} // o backlog escreve cidade, AT, tipo e rede de outro jeito: filtros próprios
 const P={}; for(const p in PF){P[p]={};for(const k in PF[p])P[p][k]=new Set()}
 let internas=false, semOrdem=false, TEC=new Map();
@@ -34,6 +36,7 @@ let EXTRA=[]; // técnicos ativos na escala que não têm nenhuma ordem na base
 let equipe=true; // tabelas abertas por equipe (true) ou por região (false)
 let incluirSem=false; // PU: contar também técnicos fora do cadastro
 const doCad=r=>incluirSem||!APOIO.cad||!!r.cad;
+let recB=null; // célula clicada na tabela do B2B
 let recAb=null; // célula clicada na tabela da abertura
 let recorte=null; // célula clicada na tabela de não iniciadas
 const GER={v:'nossos',reg:''}; // Gerência e, dentro do ABC, Norte ou Sul
@@ -53,13 +56,15 @@ function grupos(rows,campo){const m=new Map();for(const r of rows){let g=m.get(r
 const conc=r=>r.st==='Concluída', nconc=r=>r.st==='Não Concluída';
 
 /* ================= Filtros ================= */
+const ehB2B=r=>!r.interna&&r.seg!=='(sem segmento)'&&!/^residencial/i.test(r.seg); // Segmento de Cliente: tudo menos Residencial e vazio
 const daTela={
   pu:r=>!r.interna&&!r.nc&&(conc(r)||nconc(r))&&doCad(r),
   tme:r=>!r.nc&&(internas||!r.interna)&&!!r.st&&!/^cancelad/i.test(r.st),
   'nao-iniciadas':r=>(internas||!r.interna)&&NAO_INI.test(r.st),
   abertura:r=>!r.fila&&!r.nc&&(semOrdem||!r.interna),
   'pu-consolidada':r=>!r.nc&&noPeriodo(r.dia)&&doCad(r),
-  'cliente-v':r=>true };
+  'cliente-v':r=>true,
+  b2b:r=>ehB2B(r)&&!r.nc };
 const naGer=r=>!GER.v||((GER.v==='nossos'?r.ger==='ABC'||r.ger==='Mogi':r.ger===GER.v)&&(GER.v!=='ABC'||!GER.reg||r.reg===GER.reg));
 function passa(r,ign){ if(!naGer(r)) return false; for(const k in SL) if(k!==ign&&!(Array.isArray(ign)&&ign.includes(k))&&!(SL_FORA[PAG]||[]).includes(k)&&F[k].size&&!F[k].has(r[k])) return false; return true }
 const filtrados=ign=>(PAG==='cliente-v'?VB:PAG==='pu-consolidada'?HIST:PAG==='abertura'?BASE.concat(EXTRA):BASE).filter(r=>daTela[PAG](r)&&passa(r,ign));
@@ -88,7 +93,7 @@ function montarSlicers(){
   s.appendChild(sc); sc.querySelector('input').onchange=e=>{incluirSem=e.target.checked;render()}; $('#chkSc').checked=incluirSem;
   $('#chkInt').checked=internas; $('#chkSem').checked=semOrdem;
   const l=document.createElement('button'); l.className='limpar'; l.textContent='Limpar filtros';
-  l.onclick=()=>{for(const k in F)F[k].clear();for(const k in ST_TELA)ST_TELA[k].clear();for(const k in F_V){F_V[k].clear();F_GERAL[k].clear()}for(const p in P)for(const k in P[p])P[p][k].clear();internas=semOrdem=incluirSem=false;$('#chkSc').checked=false;periodo=$('#selPer').value='';GER.v='nossos';GER.reg='';recorte=recAb=null;$('#selGer').value='nossos';$('#selReg').value='';$('#chkSem').checked=false;$('#chkInt').checked=false;render()};
+  l.onclick=()=>{for(const k in F)F[k].clear();for(const k in ST_TELA)ST_TELA[k].clear();for(const k in F_V){F_V[k].clear();F_GERAL[k].clear()}for(const p in P)for(const k in P[p])P[p][k].clear();internas=semOrdem=incluirSem=false;$('#chkSc').checked=false;periodo=$('#selPer').value='';GER.v='nossos';GER.reg='';recorte=recAb=recB=null;SEG_B.clear();SEG_G.clear();$('#selGer').value='nossos';$('#selReg').value='';$('#chkSem').checked=false;$('#chkInt').checked=false;render()};
   s.appendChild(l);
 }
 function abrirPop(d,k){
@@ -115,8 +120,9 @@ function atualizarSlicers(){
   document.querySelectorAll('.slicer[data-k]').forEach(d=>d.hidden=(SL_FORA[PAG]||[]).includes(d.dataset.k)||(!APOIO.cad&&SL_EQ.includes(d.dataset.k))); $('#tgSem').hidden=PAG!=='abertura'; $('#tgSc').hidden=!APOIO.cad||!['pu','pu-consolidada'].includes(PAG); $('#slReg').hidden=GER.v!=='ABC';
   $('#chips').innerHTML=Object.keys(PF[PAG]).filter(k=>P[PAG][k].size).map(k=>`<span class="chip">${PF[PAG][k]}: ${esc([...P[PAG][k]].sort().map(v=>rotFiltro(k,v)).join(', '))} <button data-k="${k}" aria-label="Remover filtro">×</button></span>`).join('');
   if(PAG==='abertura'&&recAb) $('#chips').innerHTML+=`<span class="chip">Recorte da tabela: ${esc(recAb.nome)} <button data-k="recAb" aria-label="Remover filtro">×</button></span>`;
+  if(PAG==='b2b'&&recB) $('#chips').innerHTML+=`<span class="chip">Recorte da tabela: ${esc(recB.nome)} <button data-k="recB" aria-label="Remover filtro">×</button></span>`;
   if(PAG==='nao-iniciadas'&&recorte) $('#chips').innerHTML+=`<span class="chip">Recorte da tabela: ${esc(recorte.nome)} <button data-k="recorte" aria-label="Remover filtro">×</button></span>`;
-  $('#chips').querySelectorAll('button').forEach(b=>b.onclick=()=>{if(b.dataset.k==='recorte')recorte=null;else if(b.dataset.k==='recAb')recAb=null;else P[PAG][b.dataset.k].clear();render()});
+  $('#chips').querySelectorAll('button').forEach(b=>b.onclick=()=>{if(b.dataset.k==='recorte')recorte=null;else if(b.dataset.k==='recAb')recAb=null;else if(b.dataset.k==='recB')recB=null;else P[PAG][b.dataset.k].clear();render()});
 }
 
 /* ================= Peças visuais ================= */
@@ -177,7 +183,7 @@ function tabela(el,cols,l,o,sub,refaz){
 const nMais=n=>n>MAX_LINHAS?` · mostrando ${MAX_LINHAS} (use a busca ou exporte)`:'';
 const SUBC=[['pon','PON'],['desig','Designador'],['st','Status'],['tipo','Tipo de atividade'],['pts','PU',1],['ini','Início'],['fim','Término'],['dur','Duração',1],['desl','Deslocamento',1],['razao','Encerramento / motivo'],['bairro','Bairro'],['cidade','Cidade'],['at','AT']];
 const razao=r=>nconc(r)?[r.ctx,r.mot].filter(Boolean).join(' › '):[r.r1,r.r2,r.r3].filter(Boolean).join(' › ');
-const subOs=t=>`<div style="overflow-x:auto"><table class="tab sub"><thead><tr>${SUBC.map(c=>`<th class="${c[2]?'num':''}">${c[1]}</th>`).join('')}</tr></thead><tbody>${t.rs.slice().sort((a,b)=>a.ini.localeCompare(b.ini)).map(r=>`<tr>${SUBC.map(([k,,num])=>`<td class="${num?'num':''} ${k==='st'&&nconc(r)||k==='dur'&&r.dmin>LIMITE_TME?'alerta':''}">${esc((k==='razao'?razao(r):k==='pts'?(r.pts?fx(r.pts):''):r[k])||'–')}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+const subOs=(t,cols=SUBC)=>`<div style="overflow-x:auto"><table class="tab sub"><thead><tr>${cols.map(c=>`<th class="${c[2]?'num':''}">${c[1]}</th>`).join('')}</tr></thead><tbody>${t.rs.slice().sort((a,b)=>a.ini.localeCompare(b.ini)).map(r=>`<tr>${cols.map(([k,,num])=>`<td class="${num?'num':''} ${k==='st'&&nconc(r)||k==='dur'&&r.dmin>LIMITE_TME?'alerta':''}">${esc((k==='razao'?razao(r):k==='pts'?(r.pts?fx(r.pts):''):r[k])||'–')}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
 function csv(cols,rows,nome){
   const cel=v=>{v=String(v??'');if(/^[=+@]/.test(v))v="'"+v;return /[;"\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
   const out=[cols.map(c=>c[1]).join(';'),...rows.map(r=>cols.map(([k,,,,,x])=>cel(x?x(r):typeof r[k]==='number'?(isFinite(r[k])?r[k].toLocaleString('pt-BR',{maximumFractionDigits:2,useGrouping:false}):''):r[k])).join(';'))].join('\r\n');
@@ -494,7 +500,7 @@ function render(manterPop){
 }
 let GESTOR=false;
 function abrirPag(p){
-  if(!(p in TELAS)&&!(p==='acessos'&&GESTOR&&MODO==='nuvem')&&!((p==='bases'||p==='sem-cadastro')&&GESTOR)) p='pu'; PAG=p; if(ST_TELA[p]) F.st=ST_TELA[p]; for(const k in F_V) F[k]=(p==='cliente-v'?F_V:F_GERAL)[k];
+  if(!(p in TELAS)&&!(p==='acessos'&&GESTOR&&MODO==='nuvem')&&!((p==='bases'||p==='sem-cadastro')&&GESTOR)) p='pu'; PAG=p; if(ST_TELA[p]) F.st=ST_TELA[p]; F.seg=p==='b2b'?SEG_B:SEG_G; for(const k in F_V) F[k]=(p==='cliente-v'?F_V:F_GERAL)[k];
   document.querySelectorAll('#abas button,.pagina').forEach(x=>x.classList.toggle('ativa',x.dataset.pag===p));
   if(p==='pu-consolidada') abrirDias();
   const tem=BASE.length||semBase(); const adm=['acessos','bases','sem-cadastro'].includes(p); $('#painel').hidden=adm||!tem; $('#telaVazia').hidden=adm||!!tem; if(p==='bases') telaBases(); if(p==='sem-cadastro'){abrirDias(); telaSem()} render();
@@ -547,7 +553,7 @@ function avisoFalta(){ // lembra o gestor do que falta carregar
 function fazerResumo(){
   const nos=r=>r.ger==='ABC'||r.ger==='Mogi', os=BASE.filter(r=>!r.interna&&nos(r)), ok=r=>!r.nc&&(!APOIO.cad||r.cad), c=os.filter(r=>conc(r)&&ok(r)), tec=nTec(os.filter(r=>ok(r)&&(conc(r)||nconc(r)))), ni=os.filter(r=>NAO_INI.test(r.st));
   const T=[...new Set(BASE.concat(EXTRA).filter(r=>!r.fila&&!r.nc&&!r.interna&&nos(r)).map(r=>r.idt))].map(i=>TEC.get(i)).filter(esperado);
-  return {escopo:'ABC e Mogi',total:os.length,concluidas:c.length,pontos:APOIO.pontos?Math.round(soma(c,'pts')*10)/10:null,tecnicos:tec,pu:tec?soma(c,'pts')/tec:null,v:4,...(it=>({tme:it.length?media(it):null,comTempo:it.length,fora:it.filter(x=>x>LIMITE_TME).length}))(os.filter(r=>!r.nc).map(r=>r.tx).filter(isFinite)),ni:ni.length,venc:ni.filter(r=>r.vencida).length,comOrdem:T.length,semBaixa:T.filter(t=>t.sit!=='ok').length};
+  return {escopo:'ABC e Mogi',total:os.length,concluidas:c.length,pontos:APOIO.pontos?Math.round(soma(c,'pts')*10)/10:null,tecnicos:tec,pu:tec?soma(c,'pts')/tec:null,v:5,b2b:(b=>({n:b.length,v:b.filter(r=>!/^cancelad/i.test(r.st)).length,c:b.filter(conc).length}))(os.filter(r=>ehB2B(r)&&!r.nc)),...(it=>({tme:it.length?media(it):null,comTempo:it.length,fora:it.filter(x=>x>LIMITE_TME).length}))(os.filter(r=>!r.nc).map(r=>r.tx).filter(isFinite)),ni:ni.length,venc:ni.filter(r=>r.vencida).length,comOrdem:T.length,semBaixa:T.filter(t=>t.sit!=='ok').length};
 }
 /* ---------- bases de apoio (gestor) ---------- */
 const DEF_APOIO={pontos:[COLS_PONTOS,['ativ','pu'],'Tabela de PU'],cad:[COLS_CADASTRO,['nome','sup','coord','gte'],'Cadastro da equipe']};
@@ -587,7 +593,7 @@ function reaplicar(resumo){
 let semMarcados=new Set(), manualJson='';
 let chegouMan=false;
 // capa gravada por uma versão antiga do site: o gestor refaz ao abrir, com tudo já carregado
-function renovaResumo(){ if(!GESTOR||!BASE.length||!META||!chegou.pontos||!chegou.cad||!chegouMan||(META.resumo||{}).v===4) return; META.resumo=fazerResumo(); Acesso.gravarResumo(META.resumo).catch(()=>{}) }
+function renovaResumo(){ if(!GESTOR||!BASE.length||!META||!chegou.pontos||!chegou.cad||!chegouMan||(META.resumo||{}).v===5) return; META.resumo=fazerResumo(); Acesso.gravarResumo(META.resumo).catch(()=>{}) }
 function chegouManual(j){ if((j||'')===manualJson) return; manualJson=j||''; const m=j?JSON.parse(j):{}; APOIO.manual={pontos:m.pontos||{},tec:m.tec||{}}; reaplicar(false) }
 let filaManual=Promise.resolve();
 function salvarManual(){

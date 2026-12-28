@@ -336,6 +336,22 @@ button:focus-visible,input:focus-visible,select:focus-visible,.marca:focus-visib
         </div></div>
       </section>
 
+      <section class="pagina" data-pag="b2b">
+        <div class="kpis" id="b2Kpis"></div>
+        <p class="nota" style="margin:0 0 8px">Segmento de Cliente: tudo menos Residencial e vazio. Efetividade da agenda = concluídas ÷ ordens do dia sem as canceladas.</p>
+        <div class="grade">
+          <div class="vis c12"><div class="rolagem" style="max-height:none"><table class="pivo" id="b2Pivo"></table></div><p class="nota" style="margin:8px 0 0">Clique em um número para ver os técnicos e as ordens dele abaixo.</p></div>
+          <div class="vis c7"><h3></h3><div class="rolagem" style="max-height:340px"><table class="tab" id="b2Mat"></table></div></div>
+          <div class="c5 lat"><div class="vis"><h3>Segmentos <small>clique para filtrar</small></h3><div class="hb" id="b2Seg"></div></div>
+            <div class="vis"><h3>Não concluídas por motivo <small>▸ abre o motivo · clique para filtrar</small></h3><div class="hb hs" id="b2Mot"></div></div></div>
+          <div class="vis c12" id="b2Box">
+            <h3><span class="modo" id="b2Modo"><button data-t="1">Por técnico</button><button data-t="">Por ordem</button></span> <small id="b2Sub"></small></h3>
+            <div class="ferr"><input type="search" id="b2Busca" placeholder="Buscar técnico, supervisor, PON, cidade…" style="width:300px"><button class="btn" id="b2Exp">Exportar CSV</button><span class="nota" id="b2Fila" hidden></span></div>
+            <div class="rolagem" style="max-height:560px"><table class="tab" id="b2Tab"></table></div>
+          </div>
+        </div>
+      </section>
+
       <section class="pagina" data-pag="cliente-v">
         <div class="ferr" id="cvAcoes"><button class="bt-ok" id="cvRep">Carregar reparo</button><button class="bt-ok" id="cvAlt">Carregar altas</button><span class="nota">Backlog em .csv ou .xlsx. Entram só as linhas com SEGMENTACAO = V. Qualquer pessoa liberada pode atualizar. A base nova substitui a anterior, para todos.</span><input type="file" id="cvRepArq" accept=".csv,.txt,.xlsx,.xlsm" hidden><input type="file" id="cvAltArq" accept=".csv,.txt,.xlsx,.xlsm" hidden></div>
         <div class="vazio" id="cvVazio"><h2>Nenhuma base de Cliente V</h2><p id="cvVzTxt" style="margin:0"></p></div>
@@ -402,6 +418,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,.marca:focus-visib
   <button data-pag="nao-iniciadas">Não iniciadas</button>
   <button data-pag="abertura">Abertura de horário</button>
   <button data-pag="pu-consolidada">PU Consolidada</button>
+  <button data-pag="b2b">B2B</button>
   <button data-pag="cliente-v">Cliente V</button>
   <button data-pag="bases" hidden>Bases</button>
   <button data-pag="sem-cadastro" hidden>Sem cadastro<span class="nbad" id="smN" hidden></span></button>
@@ -410,13 +427,14 @@ button:focus-visible,input:focus-visible,select:focus-visible,.marca:focus-visib
 <div class="aviso" id="aviso" role="status"></div>
 <div class="tip" id="tip"></div>
 
-<script src="firebase-app-compat.js?v=22"></script>
-<script src="firebase-auth-compat.js?v=22"></script>
-<script src="firebase-firestore-compat.js?v=22"></script>
-<script src="config.js?v=22"></script>
-<script src="base.js?v=22"></script>
-<script src="acesso.js?v=22"></script>
-<script src="painel.js?v=22"></script>
-<script src="cliente-v.js?v=22"></script>
+<script src="firebase-app-compat.js?v=23"></script>
+<script src="firebase-auth-compat.js?v=23"></script>
+<script src="firebase-firestore-compat.js?v=23"></script>
+<script src="config.js?v=23"></script>
+<script src="base.js?v=23"></script>
+<script src="acesso.js?v=23"></script>
+<script src="painel.js?v=23"></script>
+<script src="cliente-v.js?v=23"></script>
+<script src="b2b.js?v=23"></script>
 </body>
 </html>
