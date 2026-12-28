@@ -532,7 +532,7 @@ async function tipoPlanilha(f){
 async function carregarTudo(files){
   if(!LIBERADO||enviando||!files.length) return; const l=[], erros=[];
   aviso('Reconhecendo as planilhas…',true);
-  for(const f of files){ try{ if(/\.(csv|txt)$/i.test(f.name)){ if(!GESTOR) throw new Error('as bases de backlog só o gestor troca'); l.push(['v',f]); continue } if(!/\.xls[xm]$/i.test(f.name)) throw new Error('não é .xlsx, .xlsm nem .csv'); const t=await tipoPlanilha(f); if(t!=='base'&&!GESTOR) throw new Error('esta planilha só o gestor troca; aqui você atualiza a de atividades'); l.push([t,f]) }catch(e){erros.push(f.name+': '+erroPt(e))} }
+  for(const f of files){ try{ if(/\.(csv|txt)$/i.test(f.name)){ l.push(['v',f]); continue } if(!/\.xls[xm]$/i.test(f.name)) throw new Error('não é .xlsx, .xlsm nem .csv'); const t=await tipoPlanilha(f); if(t!=='base'&&t!=='v'&&!GESTOR) throw new Error('esta planilha só o gestor troca; aqui você atualiza a de atividades'); l.push([t,f]) }catch(e){erros.push(f.name+': '+erroPt(e))} }
   const ord=['pontos','cad','base','v'], nome={v:'backlog Cliente V',pontos:'tabela de PU',cad:'cadastro da equipe',base:GESTOR?'base do dia':'base do dia, só para você'}, ok=[]; l.sort((a,b)=>ord.indexOf(a[0])-ord.indexOf(b[0]));
   for(const [t,f] of l){ const e=t==='base'?await carregarArquivo(f):t==='v'?await carregarV(f):await carregarApoio(t,f); e?erros.push(f.name+': '+e):ok.push(nome[t]) }
   aviso((ok.length?'Carregado: '+ok.join(', ')+'. ':'')+(erros.length?'Não entrou: '+erros.join('; '):''),true); setTimeout(()=>$('#aviso').style.display='none',erros.length?12000:5000);
@@ -727,7 +727,7 @@ $('#minhaBt').onclick=()=>{escolha=verMinha()?'equipe':'minha';escolherBase()};
 addEventListener('DOMContentLoaded',()=>Acesso.observar(s=>{ // espera o cliente-v.js
   if(s.estado!=='liberado'){BASE=[];VB=[];$('#painel').remove();location.replace('index.html');return}
   if(aberto) return; aberto=LIBERADO=true; GESTOR=!!s.gestor;
-  $('#btnCarregar').hidden=false; if(!GESTOR){$('#btnCarregar').textContent='Atualizar minha base';$('#btnCarregar').title='Carrega a planilha de atividades só para você. Ninguém mais vê.'} $('#btnSair').hidden=!s.user; $('#quem').textContent=s.user?s.user.email:'modo de conferência, sem login';
+  $('#btnCarregar').hidden=false; if(!GESTOR){$('#btnCarregar').textContent='Atualizar minha base';$('#btnCarregar').title='A planilha de atividades fica só para você. O backlog do Cliente V atualiza para todos.'} $('#btnSair').hidden=!s.user; $('#quem').textContent=s.user?s.user.email:'modo de conferência, sem login';
   if(GESTOR&&MODO==='nuvem'){document.querySelector('#abas [data-pag=acessos]').hidden=false;Acesso.usuarios(l=>{USUARIOS=l;telaAcessos()},e=>aviso(erroPt(e)));telaAcessos()}
   montarSlicers(); abrirPag(location.hash.slice(1)||'pu');
   for(const t of ['pontos','cad']) Acesso.observarApoio(t,d=>chegouApoio(t,d).catch(e=>aviso(erroPt(e))),e=>aviso(erroPt(e)));

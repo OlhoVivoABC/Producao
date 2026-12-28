@@ -48,6 +48,11 @@ service cloud.firestore {
     match /painel/{doc} {
       allow read: if liberado();
       allow write: if gestor();
+      // Cliente V: qualquer pessoa liberada atualiza as duas bases, com o próprio e-mail registrado. Remover, só o gestor
+      allow create, update: if liberado()
+        && doc in ['apoio_vrep', 'apoio_valt']
+        && request.resource.data.por == request.auth.token.email
+        && request.resource.data.b is bytes;
     }
     match /bases/{id}/partes/{n} {
       allow read: if liberado();

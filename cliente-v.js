@@ -75,11 +75,12 @@ function dataV(s){ s=String(s||''); if(/^\d{5}(\.\d+)?$/.test(s)){const d=new Da
 
 /* ---------- gravar e abrir ---------- */
 async function carregarV(file,tipo){
-  if(!GESTOR||enviando||!file) return; enviando=true;
+  if(!LIBERADO||enviando||!file) return; enviando=true; // qualquer pessoa liberada atualiza, e vale para todos
   try{
     aviso('Lendo o backlog…',true); const x=await lerBacklog(file,tipo); let rows=x.rows, bytes=await compactar(rows,V_CAMPOS);
     if(bytes.length>950000){ rows=rows.filter(r=>GERENCIAS[semAcento(r.cidade)]); x.meta.soNossos=true; x.meta.linhas=rows.length; bytes=await compactar(rows,V_CAMPOS); if(bytes.length>950000) throw new Error('a base filtrada ficou grande demais para guardar') }
-    aviso('Enviando…',true); await Acesso.gravarApoio(x.tipo,x.meta,bytes); if(MODO==='local') await chegouV(x.tipo,{...x.meta,bytes});
+    const at=V[x.tipo]; if(at&&at.refCarga&&x.meta.refCarga&&x.meta.ref<at.ref&&!confirm(`Este arquivo é de ${quando(x.meta.ref)}, mais antigo que a base de ${V_BASES[x.tipo].nome.toLowerCase()} que está no site (${quando(at.ref)}). Trocar mesmo assim, para todos?`)) throw new Error('A base do site foi mantida');
+    x.meta.por=Acesso.email(); x.meta.em=Date.now(); aviso('Enviando…',true); await Acesso.gravarApoio(x.tipo,x.meta,bytes); if(MODO==='local') await chegouV(x.tipo,{...x.meta,bytes});
     aviso(`${V_BASES[x.tipo].nome}: ${fmt(rows.length)} PONs V de ${fmt(x.meta.total)} linhas`);
   }catch(e){aviso(erroPt(e),true);setTimeout(()=>$('#aviso').style.display='none',12000);enviando=false;return erroPt(e)}
   enviando=false;
@@ -112,13 +113,13 @@ function cartoesV(R,sel){
   e.querySelectorAll('.ct').forEach(b=>b.onclick=()=>{const v=b.dataset.v; if(!v) sel.clear(); else sel.has(v)?sel.delete(v):sel.add(v); render(); const n=[...document.querySelectorAll('#cvSit .ct')].find(x=>x.dataset.v===v); if(n)n.focus({preventScroll:true})});
 }
 function telaV(){
-  const p=P['cliente-v'], tem=V.vrep||V.valt; $('#cvAcoes').hidden=!GESTOR; $('#cvVazio').hidden=!!tem; $('#cvCorpo').hidden=!tem; $('#slicers').hidden=!tem;
-  $('#cvVzTxt').textContent=GESTOR?'Carregue a base de reparo e a de altas nos botões acima. O site guarda só as linhas com SEGMENTACAO = V.':'O gestor ainda não carregou as bases de backlog.'; if(!tem) return;
-  $('#cvBases').innerHTML=Object.keys(V_BASES).map(t=>{const d=V[t], n=V_BASES[t].nome; return d?`<b>${n}</b>: ${d.refCarga?'':'arquivo de '}${quando(d.ref)}, ${fmt(d.linhas)} PONs V de ${fmt(d.total)} linhas (coluna ${d.coluna}${d.nomeSeg&&d.nomeSeg!=='SEGMENTACAO'?', '+esc(d.nomeSeg):''})${d.repetidas?`, ${fmt(d.repetidas)} linhas repetidas da mesma ordem não contam`:''}${d.tipoCol?`, tipo pela coluna ${esc(d.tipoCol)}`:''}${d.soNossos?', só ABC e Mogi':''}${GESTOR?` <button class="lnk" data-rm="${t}">Remover</button>`:''}`:`<b>${n}</b>: <span class="alerta">ainda não carregada</span>`}).join(' · ');
+  const p=P['cliente-v'], tem=V.vrep||V.valt; $('#cvVazio').hidden=!!tem; $('#cvCorpo').hidden=!tem; $('#slicers').hidden=!tem;
+  $('#cvVzTxt').textContent='Carregue a base de reparo e a de altas nos botões acima. O site guarda só as linhas com SEGMENTACAO = V.'; if(!tem) return;
+  $('#cvBases').innerHTML=Object.keys(V_BASES).map(t=>{const d=V[t], n=V_BASES[t].nome; return d?`<b>${n}</b>: ${d.refCarga?'':'arquivo de '}${quando(d.ref)}, ${fmt(d.linhas)} PONs V de ${fmt(d.total)} linhas (coluna ${d.coluna}${d.nomeSeg&&d.nomeSeg!=='SEGMENTACAO'?', '+esc(d.nomeSeg):''})${d.repetidas?`, ${fmt(d.repetidas)} linhas repetidas da mesma ordem não contam`:''}${d.tipoCol?`, tipo pela coluna ${esc(d.tipoCol)}`:''}${d.soNossos?', só ABC e Mogi':''}${d.por?`, atualizada por ${esc(d.por)} em ${quando(d.em)}`:''}${GESTOR?` <button class="lnk" data-rm="${t}">Remover</button>`:''}`:`<b>${n}</b>: <span class="alerta">ainda não carregada</span>`}).join(' · ');
   $('#cvBases').querySelectorAll('[data-rm]').forEach(b=>b.onclick=()=>removerV(b.dataset.rm));
   const vb=F.bv.size===1?[...F.bv][0]:''; $('#cvVer').querySelectorAll('button').forEach(b=>{const on=b.dataset.v===vb;b.classList.toggle('on',on);b.setAttribute('aria-pressed',on);b.onclick=()=>{F.bv.clear();if(b.dataset.v)F.bv.add(b.dataset.v);render()}});
   const nm={ss:'número da ordem',st:'status',abertura:'data de abertura',cidade:'cidade',tipoAtv:'tipo de atividade'}, fa=Object.keys(V_BASES).filter(t=>V[t]&&(V[t].faltam||[]).length);
-  $('#cvFalta').hidden=!GESTOR||!fa.length; $('#cvFaltaTxt').textContent=fa.map(t=>`Na base de ${V_BASES[t].nome.toLowerCase()} não reconheci a coluna de ${V[t].faltam.map(k=>nm[k]).join(', ')}.`).join(' ')+' Copie os nomes das colunas e mande para ajustar.';
+  $('#cvFalta').hidden=!fa.length; $('#cvFaltaTxt').textContent=fa.map(t=>`Na base de ${V_BASES[t].nome.toLowerCase()} não reconheci a coluna de ${V[t].faltam.map(k=>nm[k]).join(', ')}.`).join(' ')+' Copie os nomes das colunas e mande para ajustar.';
   $('#cvCopia').onclick=()=>navigator.clipboard.writeText(fa.map(t=>V_BASES[t].nome+': '+V[t].cab).join('\n\n')).then(()=>aviso('Nomes das colunas copiados'),()=>aviso('O navegador não deixou copiar'));
   const okD=r=>!p.dias.size||p.dias.has(r.fx), okS=r=>!p.motSt.size||p.motSt.has(r.motSt), okM=r=>!p.motivo.size||p.motivo.has(r.motivo), B0=filtrados(), B=p.sit.size?B0.filter(r=>p.sit.has(r.sit)):B0, R=B.filter(r=>okD(r)&&okS(r)&&okM(r)), n=f=>R.filter(f).length;
   cartoesV(B0.filter(r=>okD(r)&&okS(r)&&okM(r)),p.sit); const ab=n(r=>!r.fechada), nb=x=>n(r=>!r.fechada&&r.bv===x);

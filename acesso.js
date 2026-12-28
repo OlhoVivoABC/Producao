@@ -86,6 +86,7 @@ const Acesso = {
     if(MODO==='local') return idb('put',{...meta,bytes},'apoio_'+tipo);
     await db.collection('painel').doc('apoio_'+tipo).set({...meta,b:firebase.firestore.Blob.fromUint8Array(bytes)});
   },
+  email:()=>MODO==='nuvem'&&auth.currentUser?auth.currentUser.email:'',
   async excluirApoio(tipo){
     if(MODO==='local') return idb('del',null,'apoio_'+tipo);
     await db.collection('painel').doc('apoio_'+tipo).delete();
