@@ -174,6 +174,11 @@ button{font-family:inherit;font-size:inherit;cursor:pointer}
 .tag.pend{background:#FDE6F2;color:#A3005A}.tag.lib{background:#E3F1E3;color:#0B5A0B}
 .modo{display:inline-flex;gap:2px}.modo button{border:1px solid var(--borda);background:#fff;color:var(--txt2);padding:3px 9px;font-size:12px}.modo button.on{background:var(--roxo);border-color:var(--roxo);color:#fff;font-weight:600}
 .lat{display:flex;flex-direction:column;gap:8px;min-width:0}.lat .kpis{grid-template-columns:repeat(2,minmax(0,1fr))!important;margin:0}.lat>.vis{flex:1}
+.assin{margin:14px 0 4px;text-align:right;font-size:12px;color:var(--txt2)}
+.arv td:first-child,.arv th:first-child{text-align:left}.arv .exp{background:none;border:0;color:inherit;width:22px;padding:0 4px 0 0;font:inherit;cursor:pointer}
+.arv .h1 td{background:var(--roxo-cl);font-weight:600;border-bottom:2px solid #B98BDB}.arv .h2 td:first-child{padding-left:28px}.arv .h2 td{background:#FBF8FD}.arv .h3 td:first-child{padding-left:46px}.arv .pt td:first-child{padding-left:78px}.arv .pt td{color:var(--txt2);font-size:12.5px}.arv .pt .forte{color:var(--roxo-esc);font-weight:600}
+.arv .pt .ruim{font-weight:400}.arv .med{color:var(--roxo);font-weight:600}.arv .gr{border-left:1px solid rgba(255,255,255,.35)}.arv thead th{vertical-align:bottom;white-space:normal}.arv tbody tr:hover td{box-shadow:inset 0 0 0 99px rgba(102,0,153,.05)}
+@media (prefers-reduced-motion:no-preference){.entra .col .b{animation:hrSobe .7s cubic-bezier(.2,.8,.2,1) backwards;transform-origin:bottom}.entra .hb .b{animation:hrAnda .7s cubic-bezier(.2,.8,.2,1) backwards;transform-origin:left}.entra .col:nth-child(2) .b{animation-delay:60ms}.entra .col:nth-child(3) .b{animation-delay:120ms}.entra .col:nth-child(n+4) .b{animation-delay:180ms}@keyframes hrSobe{from{transform:scaleY(0)}}@keyframes hrAnda{from{transform:scaleX(0)}}}
 .pivo{width:100%;border-collapse:collapse;font-size:13.5px;text-align:center;font-variant-numeric:tabular-nums}
 .pivo th{background:var(--roxo-esc);color:#fff;font-weight:400;padding:4px 10px;white-space:nowrap}.pivo thead tr:first-child th:first-child{font-weight:700;font-size:15px}
 .pivo td{padding:3px 10px;border-bottom:1px solid var(--borda);white-space:nowrap}
@@ -317,6 +322,22 @@ button:focus-visible,input:focus-visible,select:focus-visible,.marca:focus-visib
         </div>
       </section>
 
+      <section class="pagina" data-pag="hr-tec">
+        <div class="kpis" id="hrKpis"></div>
+        <p class="nota" style="margin:0 0 8px">Início é o começo da 1ª ordem de cliente e término é o fim da última. As horas vão de um ao outro, com o almoço dentro. Quem ainda está em atividade não entra nas médias de término e de horas.</p>
+        <div class="grade">
+          <div class="vis c12"><div class="rolagem" style="max-height:620px"><table class="pivo arv" id="hrArv"></table></div><p class="nota" style="margin:8px 0 0">Clique no ▸ para abrir até o técnico. Clique em um número para ver esses técnicos na lista abaixo.</p></div>
+          <div class="vis c4"><h3>Abertura <small>clique para filtrar</small></h3><div class="colunas" id="hrAb"></div><div class="eixo" id="hrAbX"></div></div>
+          <div class="vis c4"><h3>Fechamento <small>clique para filtrar</small></h3><div class="colunas" id="hrFe"></div><div class="eixo" id="hrFeX"></div></div>
+          <div class="vis c4"><h3>Média de horas <span class="modo" id="hrNivel"><button data-n="gte">Gerente</button><button data-n="coord">Coordenador</button><button data-n="sup">Supervisor</button></span></h3><div class="hb rolagem" style="max-height:250px" id="hrMed"></div></div>
+          <div class="vis c12" id="hrBox">
+            <h3><span id="hrTit"></span> <small id="hrSub"></small></h3>
+            <div class="ferr"><input type="search" id="hrBusca" placeholder="Buscar técnico, supervisor, cidade…" style="width:300px"><button class="btn" id="hrExp">Exportar CSV</button></div>
+            <div class="rolagem" style="max-height:560px"><table class="tab" id="hrTab"></table></div>
+          </div>
+        </div>
+      </section>
+
       <section class="pagina" data-pag="pu-consolidada">
         <div class="ferr" id="coAcoes" hidden><button class="btn" id="coAdd">Adicionar dias (.xlsx)</button><button class="btn" id="coAtual">Adicionar a base do dia</button><span class="nota">Um dia que já existe é substituído. Prefira a base tirada no fim do dia.</span><input type="file" id="coArq" accept=".xlsx" multiple hidden></div>
         <div class="vazio" id="coVazio"><h2>Nenhum dia adicionado</h2><p id="coVzTxt" style="margin:0"></p></div>
@@ -409,6 +430,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,.marca:focus-visib
         <div class="rolagem" style="max-height:calc(100vh - 220px)"><table class="tab" id="acTab"></table></div>
       </div>
     </section>
+    <p class="assin">Desenvolvido e atualizado por: Rafael Lopes</p>
   </main>
 </div>
 
@@ -417,6 +439,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,.marca:focus-visib
   <button data-pag="tme">TME</button>
   <button data-pag="nao-iniciadas">Não iniciadas</button>
   <button data-pag="abertura">Abertura de horário</button>
+  <button data-pag="hr-tec">HR Téc</button>
   <button data-pag="pu-consolidada">PU Consolidada</button>
   <button data-pag="b2b">B2B</button>
   <button data-pag="cliente-v">Cliente V</button>
@@ -427,14 +450,15 @@ button:focus-visible,input:focus-visible,select:focus-visible,.marca:focus-visib
 <div class="aviso" id="aviso" role="status"></div>
 <div class="tip" id="tip"></div>
 
-<script src="firebase-app-compat.js?v=23"></script>
-<script src="firebase-auth-compat.js?v=23"></script>
-<script src="firebase-firestore-compat.js?v=23"></script>
-<script src="config.js?v=23"></script>
-<script src="base.js?v=23"></script>
-<script src="acesso.js?v=23"></script>
-<script src="painel.js?v=23"></script>
-<script src="cliente-v.js?v=23"></script>
-<script src="b2b.js?v=23"></script>
+<script src="firebase-app-compat.js?v=24"></script>
+<script src="firebase-auth-compat.js?v=24"></script>
+<script src="firebase-firestore-compat.js?v=24"></script>
+<script src="config.js?v=24"></script>
+<script src="base.js?v=24"></script>
+<script src="acesso.js?v=24"></script>
+<script src="painel.js?v=24"></script>
+<script src="cliente-v.js?v=24"></script>
+<script src="b2b.js?v=24"></script>
+<script src="hr-tec.js?v=24"></script>
 </body>
 </html>
